@@ -1,6 +1,6 @@
 # 部署与验证运行手册（待配置）
 
-当前没有本项目正式线上环境、数据库项目或持续部署工作流。任何具体产品界面、套餐、CLI/MCP/API 支持均需查询当前官方文档和实际客户端；不依据历史报价盲配。
+阶段 2 使用 Workers Static Assets。仓库根目录运行 npx wrangler deploy，无构建命令，仅上传 public。发布后用 python3 tests/preview.py 加 HTTPS 地址验收（需要 Python Playwright 和系统 Chromium）。若有异常，在 Workers 部署历史回滚到已验证版本，首次发布无历史时禁用公开路由。无生产数据库。任何具体产品界面、套餐、CLI/MCP/API 支持均需查询当前官方文档和实际客户端；不依据历史报价盲配。
 
 ## 1. 预检
 

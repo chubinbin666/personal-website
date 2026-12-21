@@ -1,0 +1,53 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f7f9f8;color:#183730;font:16px/1.6 system-ui,"Microsoft Yahei",sans-serif}
+.wrap{width:min(1100px,92%);margin:auto}
+header{background:white;border-bottom:1px solid #e5ece8}
+header div,strong,nav,label,.bar,#filters{display:flex;align-items:center;gap:12px}
+header div{height:76px}
+strong{font-size:23px;letter-spacing:3px}
+nav{margin-left:6%;gap:32px}
+a{color:#37554e;text-decoration:none}
+a:hover{color:#098069;text-decoration:underline}
+small{margin-left:auto;background:#edf6f2;color:#256855;border-radius:24px;padding:4px 13px}
+.hero{margin-top:32px;background:#e3f3ec url(hills.svg) center/100% 100%;padding:44px 5%;border-radius:24px}
+time{font-size:14px;color:#416a60;letter-spacing:1px}
+h1{font-size:clamp(28px,4vw,44px);margin:7px 0 0}
+p{margin:0;color:#506e65}
+label{margin-top:26px;background:white;border-radius:13px;width:min(420px,100%);padding:14px 18px;box-shadow:0 4px 16px #2149370d;color:#6b827c}
+input{font:inherit;border:none;min-width:0;flex:1;outline:none}
+label:focus-within{outline:2px solid teal}
+kbd{padding:0 7px;border:1px solid #ddd;border-radius:5px}
+.bar{justify-content:space-between;margin:36px 0 20px;flex-wrap:wrap}
+h2{font-size:22px;margin:0}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;border-radius:20px;padding:7px 16px}
+button:hover{background:#e6efea}
+[aria-pressed=true]{background:#176c59;color:white}
+#filters{gap:4px;font-size:14px}
+#grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.card,dialog{background:white;border:1px solid #e1e9e5;border-radius:18px;padding:24px;text-align:left}
+.card:hover{background:white;border-color:#68ac99;box-shadow:0 6px 20px #154c3910}
+.card svg{padding:11px;width:48px;height:48px;border-radius:14px;display:block}
+.card span,form{float:right;font-size:14px;color:#677870}
+.card b{display:block;margin:18px 0 5px;font-size:19px}
+.card p,footer{font-size:14px}
+footer{text-align:center;margin:42px 0;color:#62766f}
+dialog{color:inherit;width:min(420px,92%)}
+dialog::backdrop{background:#102e2866}
+dialog button{font-size:22px;padding:0 10px}
+#body{margin-top:20px;white-space:pre-line}
+#clock{font:600 52px monospace;text-align:center;margin:18px}
+#body button{background:#e2f4ec;font-size:16px;margin-right:8px}
+@media(max-width:900px){#grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:620px){
+#grid{grid-template-columns:1fr;gap:12px}
+nav{margin:0;gap:14px;font-size:14px}
+strong{font-size:18px;gap:4px}
+small{font-size:12px;padding:3px 7px}
+.hero{margin-top:18px;padding:24px 6% 95px;background-size:100% 58%;background-position:bottom;background-repeat:no-repeat;background-image:linear-gradient(#e3f3ec,transparent 45%),url(hills.svg)}
+.bar{margin:22px 0 14px}
+#filters button{padding:7px 11px}
+.card{padding:18px}
+.card svg{float:left;margin-right:12px}
+.card b{margin:0 0 6px}
+.card p{clear:both;padding-top:8px}
+}

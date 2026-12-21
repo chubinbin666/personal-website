@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>山间 · 个人数字工作台</title>
+<link rel="stylesheet" href="style.css">
+<header><div class="wrap"><strong><svg width="34" height="30" viewBox="0 0 34 30" aria-hidden="true"><path fill="#147562" d="M0 26 13 3l6 10-8 13zm15 0 10-17 9 17z"/></svg>山间</strong><nav><a href="#home">首页</a><a href="#modules">工作台</a></nav><small>公开测试版</small></div></header>
+<main class="wrap" id="home">
+<section class="hero">
+<time></time>
+<h1>个人数字工作台</h1>
+<p>整理思绪，探索知识，专注当下。</p>
+<label><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" aria-label="搜索模块" placeholder="搜索模块或关键词"><kbd>/</kbd></label>
+</section>
+<section id="modules"><div class="bar"><h2>我的模块</h2><div id="filters" aria-label="分类"></div></div>
+<div id="grid" aria-live="polite"></div></section>
+<footer>山间 · 公开测试版　仅展示示例内容，未接入私人数据。</footer>
+</main>
+<dialog aria-labelledby="title"><form method="dialog"><button aria-label="关闭">×</button></form><h2 id="title"></h2><div id="body"></div></dialog>
+<script src="app.js"></script>
+</html>
