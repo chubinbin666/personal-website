@@ -25,7 +25,15 @@ with sync_playwright() as p:
         assert "北京" in page.inner_text("#body")
         page.keyboard.press("Escape")
         page.fill("input","食谱")
-        assert "pantry-meals-cbb" in page.locator(".food").get_attribute("href")
+        with page.expect_popup() as popup:
+            page.locator(".food").click()
+        recipe=popup.value
+        recipe.set_default_timeout(4000)
+        recipe.click("#demo")
+        recipe.click("#recommend")
+        assert recipe.locator("#results").inner_text().strip()
+        assert recipe.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        recipe.close()
         page.fill("input","")
         page.screenshot(path=f"/tmp/home-{width}.png",full_page=True)
         assert page.locator('.card').count()==6
