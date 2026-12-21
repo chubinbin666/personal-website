@@ -1,7 +1,7 @@
 # 项目进度与交接
 ## 阶段 3 · 连接检测（2026-12-21）
 
-新加坡 personal-website 免费项目已创建，报价每月 0 美元，SQL 只读查询通过，public 暂无表。加拿大项目未改动。public/check/ 使用前端可公开的 publishable key 查询 Auth 设置与 REST 接口描述，点击后才发送 GET。云端代理拦截出站请求，实际可达性待测。python3 tests/connectivity.py 使用模拟响应在 Chromium 320 和 1440 宽度通过。发布前须确认范围。
+新加坡 personal-website 免费项目已创建，报价每月 0 美元，SQL 只读查询通过，public 暂无表。加拿大项目未改动。public/check/ 使用前端可公开的 publishable key 查询 Auth 设置与 REST 接口描述，点击后才发送 GET。云端代理拦截出站请求，实际可达性待测。python3 tests/connectivity.py 使用模拟响应在 Chromium 320 和 1440 宽度通过。用户已批准公开发布检测页 https://cbbhome.pages.dev/check/ 。仅验证接口响应，实际登录、权限隔离和读写仍需单独验收。
 
 ## 2026-12-21 · 阶段 2 已上线，部分验收待补
 
