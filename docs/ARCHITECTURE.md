@@ -10,7 +10,7 @@ GitHub 私有仓库 -> 经授权审核合并 -> 托管平台构建与发布；�
 | 组件 | 推荐候选 | 职责 | 状态 |
 |---|---|---|---|
 | 源代码、文档、版本 | GitHub private | 跨智能体共享项目 | 仓库已创建、当前聊天已核实读写权限 |
-| 开发 | ChatGPT / Codex Cloud | 需求、工程开发、测试 | Codex 环境接入待验证 |
+| 开发 | ChatGPT / Codex Cloud | 需求、工程开发、测试 | 当前环境已验证 Git 读写与文档测试，应用构建待验证 |
 | 前端 | Cloudflare Pages / Workers Static Assets | 静态文件、HTTPS、路由 | 待验证本仓库构建与账号支持 |
 | Auth | Supabase Auth | 私有登录、令牌/会话 | 待验证 |
 | 数据库 | Supabase PostgreSQL | 私有笔记、知识库等 | 待验证 |
