@@ -1,4 +1,9 @@
 # 项目进度与交接
+## 阶段 3–4 · 私人笔记测试版
+
+用户反馈关闭 VPN 后连接检测两项均可用。新加坡测试库已应用 notes 和 notes_members 迁移。tests/notes.sql 在真实数据库用模拟角色验证匿名与非成员拒绝、白名单隔离、本人读写、所有者保护和版本冲突并回滚。复查两表及 Auth 账号均为 0 条，安全顾问未报问题。浏览器测试使用模拟 API。实际登录、关闭注册设置、跨设备同步与真实恢复尚待验收。见 [笔记启用说明](NOTES.md)。
+
+## 早期记录
 ## 阶段 3 · 连接检测（2026-12-21）
 
 新加坡 personal-website 免费项目已创建，报价每月 0 美元，SQL 只读查询通过，public 暂无表。加拿大项目未改动。public/check/ 使用前端可公开的 publishable key 查询 Auth 设置与 REST 接口描述，点击后才发送 GET。云端代理拦截出站请求，实际可达性待测。python3 tests/connectivity.py 使用模拟响应在 Chromium 320 和 1440 宽度通过。用户已批准公开发布检测页 https://cbbhome.pages.dev/check/ 。仅验证接口响应，实际登录、权限隔离和读写仍需单独验收。

@@ -4,7 +4,7 @@ import re
 from urllib.parse import unquote, urlsplit
 
 root = Path(__file__).resolve().parents[1]
-required = ["README.md", "AGENTS.md", "CHANGELOG.md"]
+required = ["README.md", "AGENTS.md", "CHANGELOG.md", "docs/NOTES.md"]
 required += [f"docs/{name}.md" for name in (
     "ARCHITECTURE", "DATABASE", "DECISIONS", "DEPLOYMENT", "PROGRESS",
     "PROJECT_CONTEXT", "REQUIREMENTS", "ROADMAP", "SECURITY", "UI_DESIGN",

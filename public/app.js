@@ -2,7 +2,7 @@ const $ = s => document.querySelector(s);
 $('time').textContent = new Date().toLocaleDateString('zh-CN', {dateStyle:'full'});
 const modules = [
   ['专注计时','工具','开启一段 25 分钟的专注时间','14735d','M9 2h6m-3 0v4m6 2 2-2M12 10v5m8-1a8 8 0 1 1-16 0 8 8 0 1 1 16 0','计时仅在本页运行，关闭窗口后重置。'],
-  ['个人笔记','知识','记录灵感，整理日常想法','436dc1','M13 4H4v16h16v-9M10 11l9-9 3 3-9 9-4 1z','计划支持登录后编辑、搜索和跨设备同步。当前未开放输入和保存。'],
+  ['个人笔记','知识','记录灵感，整理日常想法','436dc1','M13 4H4v16h16v-9M10 11l9-9 3 3-9 9-4 1z','仅限白名单账号。'],
   ['知识库','知识','归档文档，建立知识索引','a16120','M3 4h7v16H3zM13 5l5-1 4 15-5 1zM3 9h7','计划按分类和标签管理文档，支持全文检索。'],
   ['学习中心','学习','浏览 SQL、Python 与数据分析学习路径','7952af','M2 9l10-5 10 5-10 5zM6 11v6q6 5 12 0v-6M22 9v7','示例路径 · 数据分析入门\n\n01　SQL 查询与分组汇总\n02　Python 数据清洗\n03　BI 可视化与指标解读\n\n练习与进度记录规划中。'],
   ['项目管理','工具','梳理项目进度与里程碑','b55d47','M3 5h7l2 3h9v12H3zM3 11h18','计划按项目记录任务、里程碑和代码仓库。'],
@@ -29,6 +29,7 @@ function render() {
       <svg aria-hidden="true" viewBox="0 0 24 24" style="background:#${color}14" stroke="#${color}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="${path}"/></svg>
       <b>${name}</b><p>${desc}</p>`;
     card.onclick = () => openModule(i);
+    if (i===1) { card.querySelector("span").textContent="登录使用 ↗"; card.onclick=()=>location.assign("./notes/"); }
     grid.append(card);
   });
   if (!grid.childElementCount) {

@@ -1,0 +1,179 @@
+const base = 'https://wqfpfhxquviecghyklox.supabase.co';
+const apikey = 'sb_publishable_UX8ZK9BYCArAwyB4PWc9AQ_uKBCC6gy';
+const db = supabase.createClient(base, apikey, {
+  auth: { storage: sessionStorage, detectSessionInUrl:false, storageKey:'mountain-notes' }
+});
+const $ = id => document.getElementById(id);
+let notes=[], active=null, dirty=false, busy=false, user=null;
+const message = text => $('msg').textContent=text;
+window.addEventListener("pageshow", e => { if(e.persisted) location.reload(); });
+const discard = () => !dirty || confirm('放弃尚未保存的修改？');
+function clear() {
+  user=null;
+  notes=[];
+  $('list').replaceChildren();
+  $('search').value='';
+  edit(null);
+  $('desk').hidden=$('logout').hidden=true;
+  $('login').hidden=false;
+  $('login').reset();
+}
+function edit(note) {
+  active=note;
+  dirty=false;
+  $('title').value=note?.title || '';
+  $('body').value=note?.body || '';
+  $('state').textContent=note?'云端笔记':'新笔记';
+  $('remove').hidden=!note;
+  $('preview').replaceChildren();
+  $('preview').hidden=true;
+  $('body').hidden=false;
+  $('mode').textContent='预览';
+  render();
+}
+function render() {
+  const list=$('list');
+  list.replaceChildren();
+  const term=$('search').value.trim().toLowerCase();
+  for (const note of notes) {
+    if (!(note.title+' '+note.body).toLowerCase().includes(term)) continue;
+    const b=document.createElement('button');
+    b.textContent=note.title;
+    b.setAttribute('aria-current',String(note.id===active?.id));
+    const time=document.createElement('time');
+    time.textContent=new Date(note.updated_at).toLocaleString('zh-CN');
+    b.append(time);
+    b.onclick=()=>{if(discard()){message('');edit(note)}};
+    list.append(b);
+  }
+  if(!list.childElementCount) list.textContent=term?'没有匹配的笔记':'暂无笔记，开始写第一篇吧。';
+}
+function fail(text){throw new Error(text)}
+async function read(request) {
+  const {data,error}=await request;
+  if(error) fail('请求失败，请检查网络或登录状态。重试写入前请核对云端记录。');
+  return data;
+}
+async function run(task) {
+  if(busy)return;
+  busy=true;
+  message('处理中…');
+  $('desk').inert=$('login').inert=$('logout').disabled=true;
+  try {await task()} catch(e) {message(e.message || '请求失败，请重试。')}
+  finally {busy=false;$('desk').inert=$('login').inert=$('logout').disabled=false}
+}
+async function load() {
+  const all=[];
+  for(let i=0;;i+=100){
+    const page=await read(db.from('notes').select('*').order('updated_at',{ascending:false}).order('id').range(i,i+99));
+    all.push(...page);
+    if(page.length<100) break;
+  }
+  notes=all;
+  edit(notes[0]);
+  message('');
+}
+async function enter() {
+  const {data,error}=await db.auth.getUser();
+  if(error || !data.user) fail('登录状态无法验证，请重新登录。');
+  $('logout').hidden=false;
+  $('login').hidden=true;
+  const members=await read(db.from('notes_members').select('user_id').eq('user_id',data.user.id));
+  if(!members.length) fail('此账号尚未获准使用笔记，请联系管理员。');
+  user=data.user.id;
+  await load();
+  $('desk').hidden=false;
+}
+db.auth.onAuthStateChange((event,session)=>{
+  if(event==='SIGNED_OUT'||(user && session?.user.id!==user)) {
+    clear();
+    message('会话已结束，请重新登录。');
+  }
+});
+$('login').onsubmit=e=>{
+  e.preventDefault();
+  run(async()=>{
+    const password=$('password').value;
+    $('password').value='';
+    const {error}=await db.auth.signInWithPassword({email:$('email').value.trim(),password});
+    if(error) fail('登录失败，请检查邮箱、密码或网络。');
+    await enter();
+  });
+};
+$('logout').onclick=()=>{if(discard())run(async()=>{
+  clear();
+  const {error}=await db.auth.signOut({scope:'local'});
+  if(error){sessionStorage.removeItem("mountain-notes");alert("本页已退出，服务端会话撤销未确认。");location.reload();return}
+  message('已退出登录。');
+})};
+$('search').oninput=render;
+$('add').onclick=()=>{if(discard()){edit(null);message('');$('title').focus()}};
+$('reload').onclick=()=>{if(discard())run(load)};
+$('title').oninput=$('body').oninput=()=>{dirty=true;$('state').textContent='未保存'};
+window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}};
+$('mode').onclick=()=>{
+  const preview=$('preview');
+  preview.hidden=!preview.hidden;
+  $('body').hidden=!preview.hidden;
+  $('mode').textContent=preview.hidden?'预览':'编辑';
+  preview.replaceChildren();
+  if(!preview.hidden) for(const line of $('body').value.split('\n')){
+    const match=line.match(/^(#{1,3}) +/);
+    const el=document.createElement(match?'h'+match[1].length:'div');
+    el.textContent=line.slice(match?.[0].length||0).replace(/^[-*] /,'• ')||' ';
+    preview.append(el);
+  }
+};
+const current = query => query.eq('id',active.id).eq('revision',active.revision);
+function check(rows){
+  if(rows.length!==1)fail('记录已变更或权限失效。请复制未保存的内容，再刷新核对。');
+  return rows[0];
+}
+$('save').onclick=()=>run(async()=>{
+  const row={title:$('title').value.trim(),body:$('body').value};
+  if(!row.title)fail('请输入标题。');
+  const table=db.from('notes');
+  const query=active?current(table.update(row)):table.insert(row);
+  const saved=check(await read(query.select()));
+  notes=[saved,...notes.filter(n=>n.id!==saved.id)];
+  $('search').value='';
+  edit(saved);
+  message('已保存到云端。');
+});
+$('remove').onclick=()=>{
+  if(active && confirm('永久删除这篇笔记及未保存修改？'))run(async()=>{
+    check(await read(current(db.from('notes').delete()).select()));
+    notes=notes.filter(n=>n.id!==active.id);
+    edit(null);
+    message('已删除。');
+  });
+};
+$('backup').onclick=()=>{
+  if(!confirm('导出当前列表中的全部已加载笔记，不含未保存修改。文件含私人内容，请妥善保管。'))return;
+  const blob=new Blob([JSON.stringify(notes.map(({title,body})=>({title,body})))],{type:'application/json'});
+  if(blob.size>10000000) message("导出文件大于 10 MB，请分拆为多个 JSON 数组后导入。");
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='山间笔记.json';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+};
+$('restore').onclick=()=>{if(discard())$('file').click()};
+$('file').onchange=()=>run(async()=>{
+  const file=$('file').files[0];
+  $('file').value='';
+  if(!file||file.size>10000000)fail('请选择 10 MB 以内的 JSON 备份。');
+  let rows;
+  try{rows=JSON.parse(await file.text())}catch{fail('无效的 JSON 文件。')}
+  if(!Array.isArray(rows)||!rows.length||!rows.every(n=>typeof n?.title==='string'&&n.title.trim()&&n.title.length<=160&&typeof n.body==='string'&&n.body.length<=100000))fail('备份为空或格式错误。');
+  if(!confirm('将新增 '+rows.length+' 篇笔记，重复导入会生成副本。'))return message('已取消。');
+  await read(db.from('notes').insert(rows.map(({title,body})=>({title,body}))));
+  edit(null);
+  try{await load()}catch{fail('导入已完成，请刷新查看，不要重复导入。')}
+  message('导入完成。');
+});
+clear();
+run(async()=>{
+  if((await db.auth.getSession()).data.session)await enter();
+  else message('');
+});
