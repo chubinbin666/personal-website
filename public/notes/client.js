@@ -1,7 +1,7 @@
 const base = 'https://wqfpfhxquviecghyklox.supabase.co';
 const apikey = 'sb_publishable_UX8ZK9BYCArAwyB4PWc9AQ_uKBCC6gy';
 const db = supabase.createClient(base, apikey, {
-  auth: { storage: sessionStorage, detectSessionInUrl:false, storageKey:'mountain-notes' }
+  auth: { storage: loginStorage, detectSessionInUrl:false, storageKey:sessionKey }
 });
 const $ = id => document.getElementById(id);
 let notes=[], active=null, dirty=false, busy=false, user=null;
@@ -93,17 +93,24 @@ db.auth.onAuthStateChange((event,session)=>{
 $('login').onsubmit=e=>{
   e.preventDefault();
   run(async()=>{
+    const remember=$('remember').checked;
     const password=$('password').value;
     $('password').value='';
+    forgetDevice();
     const {error}=await db.auth.signInWithPassword({email:$('email').value.trim(),password});
     if(error) fail('登录失败，请检查邮箱、密码或网络。');
+    if(remember){
+      const value=sessionStorage.getItem(sessionKey);
+      if(value){ rememberDevice(true); loginStorage.setItem(sessionKey,value); }
+    }
     await enter();
   });
 };
 $('logout').onclick=()=>{if(discard())run(async()=>{
   clear();
   const {error}=await db.auth.signOut({scope:'local'});
-  if(error){sessionStorage.removeItem("mountain-notes");alert("本页已退出，服务端会话撤销未确认。");location.reload();return}
+  forgetDevice();
+  if(error){alert("本页已退出，服务端会话撤销未确认。");location.reload();return}
   message('已退出登录。');
 })};
 $('search').oninput=render;
@@ -154,7 +161,7 @@ $('backup').onclick=()=>{
   if(blob.size>10000000) message("导出文件大于 10 MB，请分拆为多个 JSON 数组后导入。");
   const a=document.createElement('a');
   a.href=URL.createObjectURL(blob);
-  a.download='山间笔记.json';
+  a.download='CBB Home 笔记.json';
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 };

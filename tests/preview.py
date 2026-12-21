@@ -20,6 +20,14 @@ with sync_playwright() as p:
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.goto(url, timeout=15000)
+        assert page.locator(".feature").count()==2
+        page.locator(".feature").first.click()
+        assert "北京" in page.inner_text("#body")
+        page.keyboard.press("Escape")
+        page.fill("input","食谱")
+        assert "pantry-meals-cbb" in page.locator(".food").get_attribute("href")
+        page.fill("input","")
+        page.screenshot(path=f"/tmp/home-{width}.png",full_page=True)
         assert page.locator('.card').count()==6
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         page.get_by_text('知识', exact=True).click()

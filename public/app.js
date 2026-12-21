@@ -10,6 +10,50 @@ const modules = [
 ];
 let category = '全部';
 const search = $('input');
+function route() {
+  const key=location.hash || '#home';
+  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash===key));
+  category='全部';
+  search.value='';
+  render();
+}
+function features() {
+  const section=$('#featured');
+  section.replaceChildren();
+  for(const project of projects){
+    const {id,group,title,summary,keywords,image,url,action}=project;
+    if(['#travel','#recipes'].includes(location.hash) && '#'+id!==location.hash && !search.value)continue;
+    if(!(title+summary+keywords+group).toLowerCase().includes(search.value.trim().toLowerCase()))continue;
+    const link=document.createElement(url?'a':'button');
+    link.className='feature'+(id==='recipes'?' food':'');
+    if(url){
+      link.href=url;
+      link.target='_blank';
+      link.rel='noopener noreferrer';
+    } else link.onclick=()=>{
+      $('#title').textContent=title;
+      $('#body').textContent=project.details;
+      const map=document.createElement('a');
+      map.href=project.map;
+      map.textContent='在高德地图查看 ↗';
+      map.rel='noopener noreferrer';
+      map.target='_blank';
+      $('#body').append(map);
+      dialog.showModal();
+    };
+    const illustration=new Image();
+    illustration.src=image;
+    illustration.alt='';
+    link.append(illustration);
+    for(const [tag,text] of [['small',group],['b',title],['span',summary],['em',action]]){
+      const el=document.createElement(tag);
+      el.textContent=text;
+      link.append(el);
+    }
+    section.append(link);
+  }
+}
+window.addEventListener('hashchange',route);
 for (const name of ['全部','知识','学习','工具']) {
   const button = document.createElement('button');
   button.textContent = name;
@@ -17,6 +61,7 @@ for (const name of ['全部','知识','学习','工具']) {
   $('#filters').append(button);
 }
 function render() {
+  features();
   for (const b of $('#filters').children) b.setAttribute('aria-pressed', b.textContent === category);
   const grid = $('#grid');
   grid.replaceChildren();
@@ -29,10 +74,10 @@ function render() {
       <svg aria-hidden="true" viewBox="0 0 24 24" style="background:#${color}14" stroke="#${color}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="${path}"/></svg>
       <b>${name}</b><p>${desc}</p>`;
     card.onclick = () => openModule(i);
-    if (i===1) { card.querySelector("span").textContent="登录使用 ↗"; card.onclick=()=>location.assign("./notes/"); }
+    if (i===1) { card.querySelector("span").textContent="进入 ↗"; card.onclick=()=>location.assign("./notes/"); }
     grid.append(card);
   });
-  if (!grid.childElementCount) {
+  if (!grid.childElementCount && !$('#featured').childElementCount) {
     const reset = document.createElement('button');
     reset.textContent = '未找到模块，清除筛选';
     reset.onclick = () => { category='全部'; search.value=''; render(); search.focus(); };
@@ -75,4 +120,4 @@ search.oninput=render;
 document.addEventListener('keydown',e=>{
   if (e.key==='/' && !dialog.open && e.target!==search) { e.preventDefault(); search.focus(); }
 });
-render();
+route();

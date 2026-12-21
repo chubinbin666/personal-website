@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 240">
+<defs>
+<pattern id="tile" width="7" height="5" patternUnits="userSpaceOnUse"><rect width="7" height="5" fill="#e99c38"/><path stroke="#ffd17b" d="M1 0V5"/></pattern>
+<g id="roof">
+<path fill="#5e3952" d="M-115 0Q0 15 115 0L82 18H-82Z"/>
+<path fill="url(#tile)" stroke="#b96529" stroke-width="2" d="M-118 -6Q-80 5-45-33H45Q80 5 118-6Q95 8 0 8T-118-6"/>
+<path fill="none" stroke="#ffd576" stroke-width="5" d="M-118-6Q-97 6 0 6T118-6M-53-37Q-45-30 0-32T53-37"/>
+<path fill="#176172" d="M-80 10H80V22H-80z"/>
+<path stroke="#5ec7b5" fill="none" stroke-width="3" d="M-76 15H76M-60 20H60"/>
+<rect x="-21" y="9" width="42" height="16" fill="#1c405b" stroke="#f4c378" stroke-width="2"/>
+<path stroke="#f4c378" d="M-12 15h24m-24 4h24"/>
+</g>
+<pattern id="doors" width="36" height="60" patternUnits="userSpaceOnUse">
+<path fill="#942e26" d="M0 0h36v60H0z"/><path fill="#431e31" d="M4 0h27v60H4z"/><path stroke="#f75d3a" stroke-width="5" d="M1 0V60"/><path stroke="#b74d37" stroke-width="2" d="M9 0V60M17 0V60M25 0V60"/>
+</pattern>
+</defs>
+<circle cx="195" cy="103" r="90" fill="#fff8e4"/>
+<path fill="#afc9ef" d="M0 240Q44 163 102 174T205 135L300 72V240"/>
+<path fill="#7eabdc" d="M0 240Q52 192 121 205T300 140V240"/>
+<path fill="none" stroke="white" stroke-width="4" stroke-linecap="round" d="M35 90h49m-35-9h50m110-26h74m-60-10h33"/>
+<g transform="translate(162)">
+<path fill="#ffc441" d="M-5 58 0 10 5 58Z"/><circle cy="26" r="6" fill="#ed942c"/>
+<path fill="url(#doors)" d="M-54 88H54V148H-54Z"/>
+<use href="#roof" transform="translate(0 76) scale(.76 1.16)"/>
+<path fill="url(#doors)" d="M-90 167H90V225H-90Z"/>
+<use href="#roof" transform="translate(0 151) scale(1.18 1.2)"/>
+<path fill="#fff" d="M-110 223H110V240H-110Z"/>
+<path stroke="#b6b8c6" stroke-width="3" d="M-56 227H56M-62 233H62M-68 239H68"/>
+</g>
+<path fill="#447f8a" d="M0 240q0-27 30-30-4-31 29-24 28 2 20 27 26-2 29 27M214 240q6-35 42-31-14-41 20-52 2-28 24-30V240"/>
+<path fill="#216470" d="M0 240q34-41 84 0M247 240q-4-23 24-24-8-35 29-36v60"/>
+</svg>
