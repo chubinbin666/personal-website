@@ -1,6 +1,19 @@
-# 部署与验证运行手册（待配置）
+# 部署与验证运行手册
 
-阶段 2 使用 Workers Static Assets。仓库根目录运行 npx wrangler deploy，无构建命令，仅上传 public。发布后用 python3 tests/preview.py 加 HTTPS 地址验收（需要 Python Playwright 和系统 Chromium）。若有异常，在 Workers 部署历史回滚到已验证版本，首次发布无历史时禁用公开路由。无生产数据库。任何具体产品界面、套餐、CLI/MCP/API 支持均需查询当前官方文档和实际客户端；不依据历史报价盲配。
+## 阶段 2 当前部署
+
+两个项目共用 GitHub 仓库 chubinbin666/personal-website，发布范围仅限 public。合并 main 可能触发两个项目重新发布，包括文档提交。
+
+| 项目 | 入口 | 配置 |
+|---|---|---|
+| Pages · cbbhome（首选） | https://cbbhome.pages.dev/ | main 自动部署，框架 None，构建命令留空，默认根目录，输出 public |
+| Workers · personal-website（保留） | https://personal-website.1327492297.workers.dev/ | 首次缺少静态目录，后由 wrangler.jsonc 指定 ./public，部署命令 npx wrangler deploy |
+
+在 Deployments 核对提交与状态，再用无痕窗口检查入口。具备 Playwright 和系统 Chromium 时可运行 `python3 tests/preview.py https://cbbhome.pages.dev/`。两个项目需分别核实。故障时经授权在受影响项目回滚至已验证版本，并通过 PR 修复源代码。回滚尚未演练。无生产数据库。
+
+## 后续验证流程
+
+任何具体产品界面、套餐、CLI/MCP/API 支持均需查询当前官方文档和实际客户端；不依据历史报价盲配。
 
 ## 1. 预检
 
