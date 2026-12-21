@@ -25,8 +25,8 @@
 
 ## 当前阶段
 
-云端已验证检出、分支提交和推送。可运行 `python3 tests/check_docs.py` 检查交接文档和相对链接。后续按授权验证 Cloudflare 静态发布及 Supabase 数据连接。第一项真实应用是私密个人笔记。开发、托管、域名与数据是独立组件；自有域名目前可选。
+云端已验证检出、分支提交和推送。可运行 `python3 tests/check_docs.py` 检查交接文档和相对链接。[打开工作台公开测试版](https://cbbhome.pages.dev/)。用户已确认当前网络关闭 VPN 后可访问。Supabase 验证尚未启动。第一项真实应用是私密个人笔记。开发、托管、域名与数据是独立组件；自有域名目前可选。
 
-测试页不需要安装依赖，尚未接入数据库。此前另有独立 AppDeploy 测试站与 Cloudflare Pages 简历站，均不代表本仓库已部署。勿将旧测试站视为生产环境。
+测试页不需要安装依赖，尚未接入数据库。此前另有独立 AppDeploy 测试站与 Cloudflare Pages 简历站，两者均独立于本项目。勿将旧测试站视为生产环境。
 
 仓库：https://github.com/chubinbin666/personal-website

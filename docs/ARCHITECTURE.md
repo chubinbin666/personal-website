@@ -11,7 +11,7 @@ GitHub 私有仓库 -> 经授权审核合并 -> 托管平台构建与发布；�
 |---|---|---|---|
 | 源代码、文档、版本 | GitHub private | 跨智能体共享项目 | 仓库已创建、当前聊天已核实读写权限 |
 | 开发 | ChatGPT / Codex Cloud | 需求、工程开发、测试 | 当前环境已验证 Git 读写与文档测试，应用构建待验证 |
-| 前端 | Cloudflare Pages / Workers Static Assets | 静态文件、HTTPS、路由 | 待验证本仓库构建与账号支持 |
+| 前端 | Cloudflare Pages / Workers Static Assets | 静态文件、HTTPS、路由 | Pages 首选，Workers 保留，均已发布静态测试页 |
 | Auth | Supabase Auth | 私有登录、令牌/会话 | 待验证 |
 | 数据库 | Supabase PostgreSQL | 私有笔记、知识库等 | 待验证 |
 | 文件 | Supabase Storage（候选） | 附件对象存储 | 待评估容量与访问 |
@@ -27,7 +27,7 @@ MVP 优先选择简单前端（可选 TypeScript/Vite 等，未确定），不�
 
 公开门户可匿名访问；私人路由 UI 隐藏不是权限控制。API、RLS、存储桶与对象权限同时限制，禁止默认公开私人数据。真实笔记内容不得写入静态文件或 GitHub。
 
-## 代码组织（目标，尚未创建）
+## 代码组织（public 和 tests 已存在，其余按需创建）
 
 - src/components：复用 UI
 - src/modules：notes、knowledge、learning、projects、skills、tools 等
