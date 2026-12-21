@@ -1,4 +1,5 @@
 # personal-website · 个人数字工作台
+本地开发版 CBB Home 的首页和登录方案见 [交互设计](docs/UI_DESIGN.md) 与 [笔记说明](docs/NOTES.md)。
 
 > 项目状态：阶段 4 私人笔记测试版（2026-12-21，北京时间）。运行 `python3 -m http.server 8080 --directory public` 预览静态页。
 

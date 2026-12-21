@@ -20,6 +20,22 @@ with sync_playwright() as p:
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.goto(url, timeout=15000)
+        assert page.locator(".feature").count()==2
+        page.locator(".feature").first.click()
+        assert "北京" in page.inner_text("#body")
+        page.keyboard.press("Escape")
+        page.fill("input","食谱")
+        with page.expect_popup() as popup:
+            page.locator(".food").click()
+        recipe=popup.value
+        recipe.set_default_timeout(4000)
+        recipe.click("#demo")
+        recipe.click("#recommend")
+        assert recipe.locator("#results").inner_text().strip()
+        assert recipe.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        recipe.close()
+        page.fill("input","")
+        page.screenshot(path=f"/tmp/home-{width}.png",full_page=True)
         assert page.locator('.card').count()==6
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         page.get_by_text('知识', exact=True).click()

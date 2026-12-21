@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 240">
+<defs>
+<pattern id="cloth" width="34" height="34" patternUnits="userSpaceOnUse"><path fill="#ffcb96" d="M0 0h34v34H0z"/><path fill="#fff" opacity=".5" d="M0 0h17v34H0zM17 17h17v17H17z"/></pattern>
+<g id="tomato"><circle r="23" fill="#eb5835"/><circle r="17" fill="#ff8650"/><path fill="#ffe098" d="M0 0Q-25-10-6-15ZM0 0Q6-25 14-6ZM0 0Q12 20-7 14Z"/></g>
+<g id="leaf"><path fill="#49965d" d="M0 0Q-35-12-14-26Q-18-49 10-44Q35-32 23-20Q38 3 0 0"/><path stroke="#badf7e" stroke-width="3" fill="none" d="M0 6 7-36M1-10l-10-13m12 5 11-6"/></g>
+</defs>
+<path fill="url(#cloth)" transform="rotate(28 230 142)" d="M124 26H425V309H124z"/>
+<ellipse cx="150" cy="141" rx="109" ry="95" fill="#bb6126" opacity=".2"/>
+<circle cx="149" cy="125" r="103" fill="#fffdf7"/><circle cx="149" cy="125" r="91" fill="#fff3dc" stroke="#42869a" stroke-width="4"/>
+<circle cx="149" cy="125" r="81" fill="#f2d397"/>
+<use href="#leaf" transform="translate(122 118) rotate(-75)"/>
+<use href="#leaf" transform="translate(117 108) rotate(-23)"/>
+<use href="#leaf" transform="translate(129 97) rotate(12)"/>
+<use href="#leaf" transform="translate(151 113) rotate(25)"/>
+<use href="#tomato" x="190" y="88"/><use href="#tomato" x="204" y="129"/>
+<path fill="#e6853b" stroke="#b95224" stroke-width="3" d="M76 149q27-34 78 0l40 24q-55 67-118-24"/>
+<path fill="none" stroke="#fff1ba" stroke-width="6" d="m87 143 10 23m11-29 21 49m6-42 19 46m6-33 12 26"/>
+<path fill="#fffcf6" d="M129 100Q137 74 169 98T188 149Q175 172 145 151T129 100"/>
+<circle cx="156" cy="122" r="22" fill="#ffaf0d"/><circle cx="149" cy="114" r="6" fill="#ffdd6b"/>
+<use href="#leaf" transform="translate(33 178) rotate(-22) scale(.76)"/>
+<use href="#tomato" x="43" y="198"/>
+<path stroke="#75391e" stroke-width="6" stroke-linecap="round" d="M194 233 277 34M206 239 294 42"/>
+</svg>
