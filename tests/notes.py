@@ -48,7 +48,9 @@ with sync_playwright() as p:
         page.on('dialog',lambda dialog: dialog.accept())
         page.route('**/*',respond)
         page.goto(url)
+        assert page.is_checked("#remember")
         for allowed in (False,True):
+            page.uncheck("#remember")
             page.fill('#email',user['email'])
             page.fill('#password','dummy-password')
             page.click('#login button')
@@ -94,7 +96,7 @@ with sync_playwright() as p:
         page.reload()
         page.wait_for_selector('#login')
         assert not page.is_visible('#desk') and not page.input_value('#body') and not errors
-        page.check("#remember")
+        assert page.is_checked("#remember")
         page.fill("#email",user["email"])
         page.fill("#password","dummy-password")
         page.click("#login button")
