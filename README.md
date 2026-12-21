@@ -25,7 +25,7 @@
 
 ## 当前阶段
 
-云端已验证检出、分支提交和推送。可运行 `python3 tests/check_docs.py` 检查交接文档和相对链接。[打开工作台公开测试版](https://cbbhome.pages.dev/)。用户已确认当前网络关闭 VPN 后可访问。Supabase 测试库已创建，真实网络验证待完成。第一项真实应用是私密个人笔记。开发、托管、域名与数据是独立组件；自有域名目前可选。
+云端已验证检出、分支提交和推送。可运行 `python3 tests/check_docs.py` 检查交接文档和相对链接。[打开工作台公开测试版](https://cbbhome.pages.dev/)。用户已确认当前网络关闭 VPN 后可访问。Supabase 测试库已创建，用户反馈关闭 VPN 后两个检测接口可达。参阅[私人笔记启用和验收说明](docs/NOTES.md)。开发、托管、域名与数据是独立组件；自有域名目前可选。
 
 首页不连接数据库。连接检测页位于 public/check/。此前另有独立 AppDeploy 测试站与 Cloudflare Pages 简历站，两者均独立于本项目。勿将旧测试站视为生产环境。
 

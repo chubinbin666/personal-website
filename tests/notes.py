@@ -1,0 +1,99 @@
+"""Exercise bundled SDK and UI with intercepted Auth and PostgREST responses."""
+from pathlib import Path
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
+from playwright.sync_api import sync_playwright
+import json
+
+server = ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,
+    directory=str(Path(__file__).resolve().parents[1]/'public')))
+Thread(target=server.serve_forever,daemon=True).start()
+url=f'http://127.0.0.1:{server.server_port}/notes/'
+user={'id':'00000000-0000-4000-8000-000000000001','email':'test@example.invalid'}
+def respond(route):
+    req=route.request
+    if req.url.startswith('http://127.0.0.1:'): return route.continue_()
+    if '/token?' in req.url:
+        return route.fulfill(json=dict(user=user,access_token='dummy',refresh_token='fake',expires_in=3600,token_type='bearer'))
+    if '/logout' in req.url:
+        return route.fulfill(status=204)
+    if '/user' in req.url:
+        return route.fulfill(json=user)
+    if '/notes_members' in req.url:
+        return route.fulfill(json=[{'user_id':user['id']}] if allowed else [])
+    assert '/rest/v1/notes' in req.url
+    assert req.headers['authorization']=='Bearer dummy'
+    if req.method=='POST':
+        items=req.post_data_json
+        for item in items if isinstance(items,list) else [items]:
+            rows.append(dict(item,id=str(len(rows)+1),revision=1,updated_at='2026-01-01T10:00:00Z'))
+    if req.method in ('PATCH','DELETE'):
+        if 'revision=eq.'+str(rows[0]['revision']) not in req.url:
+            return route.fulfill(json=[])
+        if req.method=='DELETE':
+            return route.fulfill(json=[rows.pop()])
+        rows[0].update(req.post_data_json,revision=rows[0]['revision']+1)
+    route.fulfill(json=rows)
+
+with sync_playwright() as p:
+    browser=p.chromium.launch(executable_path='/usr/bin/chromium')
+    for width in (320,1440):
+        rows=[]
+        errors=[]
+        allowed=False
+        page=browser.new_page(viewport={'width':width,'height':850})
+        page.set_default_timeout(3500)
+        page.on('pageerror',lambda error: (errors.append(str(error)),print(error)))
+        page.on('dialog',lambda dialog: dialog.accept())
+        page.route('**/*',respond)
+        page.goto(url)
+        for allowed in (False,True):
+            page.fill('#email',user['email'])
+            page.fill('#password','dummy-password')
+            page.click('#login button')
+            if not allowed:
+                page.get_by_text('此账号尚未获准',exact=False).wait_for()
+                assert not page.is_visible('#desk')
+                page.click('#logout')
+        page.wait_for_selector('#desk')
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        page.fill('#title','第一篇')
+        page.fill('#body','# SQL\n<img src=x>')
+        page.click('#mode')
+        assert page.inner_text('#preview h1')=='SQL' and not page.locator('#preview img').count()
+        page.click('#save')
+        page.get_by_text('已保存到云端。').wait_for()
+        page.reload()
+        page.wait_for_selector('#desk')
+        assert page.input_value('#title')=='第一篇'
+        page.fill('#search','unknown')
+        assert '没有匹配' in page.inner_text('#list')
+        page.fill('#search','sql')
+        page.click('#list button')
+        page.fill('#body','更新')
+        page.click('#save')
+        page.get_by_text('已保存到云端。').wait_for()
+        rows[0]['revision']+=1
+        page.fill('#body','冲突')
+        page.click('#save')
+        page.get_by_text('记录已变更',exact=False).wait_for()
+        assert page.input_value('#body')=='冲突'
+        page.click('#reload')
+        with page.expect_download() as download:
+            page.click('#backup')
+        data=download.value.path().read_bytes()
+        assert json.loads(data)==[dict(title='第一篇',body='更新')]
+        page.click('#remove')
+        page.get_by_text('已删除。').wait_for()
+        page.set_input_files('#file',dict(name='test.json',mimeType='application/json',buffer=data))
+        page.get_by_text('导入完成。').wait_for()
+        assert page.input_value('#body')=='更新'
+        page.click('#logout')
+        page.get_by_text('已退出登录。').wait_for()
+        page.reload()
+        page.wait_for_selector('#login')
+        assert not page.is_visible('#desk') and not page.input_value('#body') and not errors
+        page.close()
+        print(width,'OK')
+    browser.close()

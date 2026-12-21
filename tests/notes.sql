@@ -1,0 +1,32 @@
+begin;
+do $$
+declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); n uuid;
+begin
+  insert into auth.users(id) values(a),(b),(c);
+  insert into public.notes_members values(a),(b);
+  set local role anon;
+  begin perform * from public.notes; raise exception 'anon read'; exception when insufficient_privilege then null; end;
+  begin insert into public.notes(title) values('x'); raise exception 'anon insert'; exception when insufficient_privilege then null; end;
+  set local role authenticated;
+  perform set_config('request.jwt.claim.sub',c::text,true);
+  begin insert into public.notes(title) values('x'); raise exception 'unlisted'; exception when insufficient_privilege then null; end;
+  begin insert into public.notes_members values(c); raise exception 'self grant'; exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claim.sub',a::text,true);
+  insert into public.notes(title) values('test') returning id into n;
+  begin update public.notes set owner_id=b where id=n; raise exception 'transfer'; exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claim.sub',b::text,true);
+  if exists(select 1 from public.notes where id=n) then raise exception 'read'; end if;
+  update public.notes set title='stolen' where id=n;
+  if found then raise exception 'write'; end if;
+  delete from public.notes where id=n;
+  if found then raise exception 'delete'; end if;
+  perform set_config('request.jwt.claim.sub',a::text,true);
+  update public.notes set body='updated' where id=n and revision=1;
+  if not found then raise exception 'own write'; end if;
+  delete from public.notes where id=n and revision=1;
+  if found then raise exception 'stale'; end if;
+  delete from public.notes where id=n and revision=2 and body='updated';
+  if not found then raise exception 'own delete'; end if;
+end $$;
+select 'passed' as checks;
+rollback;

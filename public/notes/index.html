@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://wqfpfhxquviecghyklox.supabase.co; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>个人笔记 · 山间</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+[hidden]{display:none!important}
+main{padding:24px 0}
+#login{max-width:460px;margin:6vh auto;padding:30px;background:white;border-radius:24px}
+#login:before{display:block;content:'';background:url(../hills.svg) center/cover;height:110px;border-radius:16px;margin-bottom:18px}
+input,textarea{display:block;width:100%;border:1px solid #ceddd5;border-radius:10px;padding:12px;background:white;color:inherit;font:inherit;margin:10px 0;outline-offset:2px}
+input:focus,textarea:focus{outline:2px solid #13745d}
+textarea{min-height:35vh;resize:vertical;line-height:1.8}
+button{font-size:15px;padding:10px 14px}
+.primary,.primary:hover{background:#176c59;color:white}
+#login button{width:100%;margin:12px 0}
+#msg{color:#864315;overflow-wrap:anywhere;text-align:center}
+#desk{display:grid;grid-template-columns:minmax(220px,30%) 1fr;gap:18px}
+aside,article{background:white;border-radius:18px;min-width:0;padding:20px}
+#list{max-height:52vh;overflow:auto}
+#list button{display:block;width:100%;text-align:left;overflow-wrap:anywhere;border-radius:10px}
+#list button[aria-current=true]{background:#dbefe8}
+#list time{display:block;font-size:12px}
+#remove{color:#a33426}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+#preview{white-space:pre-wrap;overflow-wrap:anywhere;min-height:35vh}
+@media(max-width:720px){#desk{display:block}#list{max-height:25vh}article{margin-top:12px}aside,article{padding:14px}}
+</style>
+<header><div class="wrap"><a href="../">← 山间</a><b>个人笔记</b><button id="logout" style="margin-left:auto" hidden>退出</button></div></header>
+<main class="wrap">
+<p id="msg" role="status"></p>
+<form id="login" method="dialog" hidden>
+<h2>登录私人工作区</h2>
+<p>仅限已授权的测试账号。请使用模拟内容。</p>
+<input id="email" aria-label="邮箱" placeholder="邮箱" autocomplete="username" type="email" required>
+<input id="password" aria-label="密码" placeholder="密码" autocomplete="current-password" type="password" required>
+<button class="primary">登录</button>
+<p>刷新后保持登录，关闭标签页后需重新登录。</p>
+</form>
+<div id="desk" hidden>
+<aside>
+<div class="row"><h2>我的笔记</h2><button class="primary" id="add">＋ 新建</button></div>
+<input type="search" id="search" placeholder="搜索标题或正文" aria-label="搜索">
+<div id="list"></div>
+<div class="row"><button id="reload">刷新</button><button id="backup">导出</button><button id="restore">导入</button></div>
+<input hidden id="file" type="file" accept=".json">
+</aside>
+<article>
+<div class="row"><b id="state">新笔记</b><button id="mode">预览</button></div>
+<input id="title" maxlength="160" placeholder="笔记标题" aria-label="标题">
+<textarea id="body" maxlength="100000" placeholder="写下思绪，支持 Markdown 标题与列表…" aria-label="正文"></textarea>
+<div id="preview" hidden></div>
+<div class="row"><button id="remove">删除</button><button id="save" class="primary">保存到云端</button></div>
+</article>
+</div>
+</main>
+<script src="sdk.js"></script>
+<script src="client.js"></script>
+</html>
