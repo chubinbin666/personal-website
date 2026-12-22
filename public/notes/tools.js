@@ -37,7 +37,12 @@ function decorateTree(parent){
   while(walk.nextNode())if(walk.currentNode.data.includes('<')&&!walk.currentNode.parentElement.closest('pre,table'))texts.push(walk.currentNode);
   for(const t of texts){const f=document.createDocumentFragment();decorated(f,t.data);t.replaceWith(f);}
 }
-let selectedRun;
+let selectedRun,brush=null;
+function dismissPalette(){
+  $('palette21').hidden=true;
+  getSelection().removeAllRanges();
+  selectedRun=null;
+}
 function showPalette(){
   const bar=$('palette21'),s=getSelection();
   if(!s.rangeCount||s.isCollapsed){bar.hidden=true;return;}
@@ -53,10 +58,29 @@ function showPalette(){
     const parent=(start.nodeType===1?start:start.parentElement)?.closest(key==='b'?'b':'[data-style='+key+']');
     b.setAttribute('aria-pressed',String(!!parent?.contains(range.endContainer)));
   }
-  bar.hidden=false;
-  bar.style.left=Math.max(4,Math.min(innerWidth-bar.offsetWidth-4,r.left))+'px';
-  const top=Math.max((v?.offsetTop||0)+5,$('format').getBoundingClientRect().bottom+3),bottom=(v?.offsetTop||0)+(v?.height||innerHeight)-5;
-  bar.style.top=Math.max(Math.min(top,bottom-bar.offsetHeight),Math.min(bottom-bar.offsetHeight,r.top-bar.offsetHeight-6>top?r.top-bar.offsetHeight-6:r.bottom+6))+'px';
+  const left=v?.offsetLeft||0,top=v?.offsetTop||0;
+  const bottom=top+(v?.height||innerHeight),width=v?.width||innerWidth;
+  const format=$('format').getBoundingClientRect();
+  const safe=Math.max(top+5,format.bottom+4);
+  bar.hidden=false;bar.classList.remove('docked');
+  bar.style.maxWidth=Math.max(1,width-10)+'px';
+  const height=bar.offsetHeight;
+  const above=r.top-height-14,below=r.bottom+14;
+  let y;
+  if(above>=safe)y=above;
+  else if(below+height<=bottom-6)y=below;
+  else if(r.top-top>=height+14)y=above;
+  else{
+    // Even a screen-long selection leaves the sticky format strip available.
+    bar.classList.add('docked');
+    y=Math.max(top,Math.min(format.top,bottom-bar.offsetHeight));
+    if(y+bar.offsetHeight>r.top&&y<r.bottom){
+      y=top;
+      if(r.top>=top+bar.offsetHeight)y=r.top-bar.offsetHeight-2;
+    }
+  }
+  bar.style.left=Math.max(left+5,Math.min(left+width-bar.offsetWidth-5,r.left))+'px';
+  bar.style.top=y+'px';
 }
 // Offsets are local to each visible row. Prefixes and blank rows stay intact.
 function rowRuns(row,range){
@@ -91,8 +115,12 @@ function formatRow(row,runs,family,key,clear){
   for(const run of runs){
     let styles=run.styles;
     if(run.selected){
-      styles=styles.filter(k=>!family.includes(k));
-      if(!clear)styles.push(key);
+      if(key==='plain')styles=[];
+      else if(key==='paint')styles=[...brush];
+      else{
+        styles=styles.filter(k=>!family.includes(k));
+        if(!clear)styles.push(key);
+      }
     }
     const signature=styles.join(',')+run.selected;
     if(prev?.signature===signature){prev.text.appendData(run.text);continue;}
@@ -118,6 +146,12 @@ function applyMark(key){
     if(runs.some(r=>r.selected))rows.push({row,runs});
   }
   if(!rows.length)return;
+  if(key==='copyStyle'){
+    brush=rows[0].runs.find(r=>r.selected).styles.slice();
+    $('brush').textContent='套用格式';
+    message('选中另一段文字，再点「套用格式」。');return;
+  }
+  if(key==='paint'&&!brush)return;
   const family=highlights.includes(key)||key==='clearMark'?highlights:
     inks.includes(key)||key==='clearInk'?[...inks,'amber']:[key];
   const clear=key.startsWith('clear')||rows.every(({runs})=>runs.every(r=>!r.selected||r.styles.includes(key)));
@@ -135,6 +169,7 @@ function applyMark(key){
   else selection.setBaseAndExtent(first,0,last,last.length);
   // Save without refocusing the editor or starting keyboard caret tracking.
   field.syncFormat();
+  if(key==='paint'){brush=null;$('brush').textContent='格式刷';}
   showPalette();
   function restore(){
     if(field.isConnected&&!selection.isCollapsed&&selection.anchorNode===(reverse?last:first)&&
@@ -182,6 +217,9 @@ function initTools(){
   for(const [k,label] of Object.entries({b:'加粗',i:'斜体',u:'下划线',s:'删除线'})){
     const b=button(label,()=>applyMark(k));b.dataset.style=k;actions.append(b);
   }
+  const painter=button('格式刷',()=>applyMark(brush?'paint':'copyStyle'));painter.id='brush';
+  const close=button('×',dismissPalette);close.setAttribute('aria-label','关闭格式栏');
+  actions.append(painter,button('清格式',()=>applyMark('plain')),close);
   for(const keys of [highlights,inks]){
     const bg=keys===highlights,line=node('div');
     line.append(button(bg?'取消高亮':'默认字色',()=>applyMark(bg?'clearMark':'clearInk')));
@@ -194,12 +232,51 @@ function initTools(){
   }
   bar.onpointerdown=e=>e.preventDefault();
   document.addEventListener('selectionchange',showPalette);
-  let scrollTimer;
-  window.addEventListener('scroll',()=>{
-    bar.hidden=true;clearTimeout(scrollTimer);
-    if(!getSelection().isCollapsed)scrollTimer=setTimeout(showPalette,130);
+  let retry;
+  function refresh(){
+    clearTimeout(retry);
+    requestAnimationFrame(showPalette);
+    retry=setTimeout(showPalette,160);
+  }
+  // Some touch keyboards leave only a caret after a double tap.
+  let lastTap;
+  function selectWord(target){
+    const s=getSelection(),n=s.focusNode;
+    if(composing||!s.isCollapsed||n?.nodeType!==3||!target.closest('.prose')?.contains(n)||!Intl.Segmenter)return;
+    const index=Math.min(s.focusOffset,n.length-1);
+    if(index<0)return;
+    const words=new Intl.Segmenter('zh',{granularity:'word'}).segment(n.data);
+    let word=words.containing(index);
+    if(!word?.isWordLike&&index>0)word=words.containing(index-1);
+    if(word?.isWordLike)s.setBaseAndExtent(n,word.index,n,word.index+word.segment.length);
+  }
+  document.addEventListener('dblclick',e=>selectWord(e.target));
+  document.addEventListener('touchend',e=>{
+    const t=e.changedTouches[0],row=e.target.closest('.prose > div');
+    if(!row||!t||e.touches.length){lastTap=null;return;}
+    const now=performance.now();
+    if(lastTap?.row===row&&now-lastTap.time<350&&Math.hypot(lastTap.x-t.clientX,lastTap.y-t.clientY)<16){
+      lastTap=null;
+      setTimeout(()=>{if(row.isConnected&&getSelection().focusNode&&row.contains(getSelection().focusNode))selectWord(row);},60);
+    }else lastTap={row,x:t.clientX,y:t.clientY,time:now};
   },{passive:true});
-  document.addEventListener('pointerdown',e=>{if(!bar.contains(e.target))bar.hidden=true;});
+  for(const event of ['pointerup','touchend','dblclick','keyup']){
+    document.addEventListener(event,e=>{
+      if(e.target.closest('.prose'))refresh();
+    },{passive:true});
+  }
+  function reposition(){
+    if(getSelection().isCollapsed)return;
+    bar.hidden=true;clearTimeout(retry);
+    retry=setTimeout(showPalette,90);
+  }
+  window.addEventListener('scroll',reposition,{passive:true});
+  visualViewport?.addEventListener('resize',refresh);
+  visualViewport?.addEventListener('scroll',refresh);
+  document.addEventListener('pointerdown',e=>{
+    if(!bar.contains(e.target)){bar.hidden=true;clearTimeout(retry);}
+  });
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!bar.hidden)dismissPalette();});
   $('undo').onclick=()=>stepEdit(-1);$('redo').onclick=()=>stepEdit(1);
   $('find').onclick=searchBody;
   document.addEventListener('keydown',e=>{

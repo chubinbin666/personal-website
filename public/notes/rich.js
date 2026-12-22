@@ -1,8 +1,10 @@
 // A prose region sits between Markdown tables and fenced code blocks.
 // Render only known constructs. User text never becomes HTML.
-const prefixRE=/^(#{1,3} +|[-*] +\[[ xX]\] +|[-*] +|\d+\. +)/;
+const prefixRE=/^(> |💡 |⚠️ |::center |::right |#{1,3} +|[-*] +\[[ xX]\] +|[-*] +|\d+\. +)/;
 function decorateLine(row,prefix){
   row.dataset.prefix=prefix;
+  const kind={'> ':'quote','💡 ':'tip','⚠️ ':'warning','::center ':'center','::right ':'right'}[prefix];
+  if(kind){row.dataset.kind=kind;row.dataset.marker='';return;}
   const task=/\[[ xX]\]/.test(prefix);
   row.dataset.kind=task?'task':prefix.startsWith('#')?'h'+prefix.trim().length:
     /^\d/.test(prefix)?'ordered':prefix?'bullet':'text';
@@ -17,6 +19,7 @@ function paintProse(field,text){
       if(s)row.append(i%2?node('b',s.slice(2,-2)):s);
     });
     decorateTree(row);
+    if(line==='---')row.dataset.kind='divider';
     if(!row.firstChild)row.append(node('br'));
     fragment.append(row);
   }
@@ -108,6 +111,11 @@ function setupProse(field,raw,base,commit){
   };
   field.onkeyup=field.onmouseup=field.onfocus=field.capture;
   field.onclick=e=>{
+    const heading=e.target.closest('[data-kind^=h]');
+    if(heading&&e.clientX-heading.getBoundingClientRect().left<25){
+      heading.dataset.folded=String(heading.dataset.folded!=='true');
+      foldEditor();return;
+    }
     const row=e.target.closest('[data-kind=task]');
     if(!row||e.clientX-row.getBoundingClientRect().left>27)return;
     const prefix=row.dataset.prefix;
@@ -144,7 +152,7 @@ function setupProse(field,raw,base,commit){
     let from=a,add='\n';
     if(back || (prefix && empty && a===b)){
       from=prefix?line:line-1;add='';
-    }else if(input==='insertParagraph' && prefix && !prefix.startsWith('#')){
+    }else if(input==='insertParagraph' && prefix && !prefix.startsWith('#')&&!['> ','💡 ','⚠️ '].includes(prefix)){
       add+=prefix.replace(/\[x\]/i,'[ ]').replace(/^\d+/,n=>String(Number(n)+1));
     }
     const next=text.slice(0,from)+add+text.slice(b);
@@ -182,4 +190,21 @@ function richFormat(key){
   if(next.length>body.maxLength){message('正文长度超限。');return true;}
   body.value=next;changed();buildEditor(from,to);
   return true;
+}
+
+function expandEditor(){
+  for(const h of $('blocks').querySelectorAll('[data-folded]'))delete h.dataset.folded;
+  foldEditor();
+}
+function foldEditor(){
+  let level=0;
+  for(const item of $('blocks').children){
+    if(!item.matches('.prose')){item.hidden=!!level;continue;}
+    for(const row of item.children){
+      const depth=Number(row.dataset.kind?.match(/^h([1-3])$/)?.[1]);
+      if(depth<=level)level=0;
+      row.hidden=!!level;
+      if(!level&&depth&&row.dataset.folded==='true')level=depth;
+    }
+  }
 }

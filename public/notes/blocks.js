@@ -3,7 +3,7 @@ const fence='```';
 const commands=[
  ['heading','H1','一级标题'],['h2','H2','二级标题'],['h3','H3','三级标题'],
  ['ordered','1.','有序列表'],['list','•','无序列表'],['code','{ }','代码块'],
- ['table','▦','表格'],['todo','☑','待办'],['bold','B','加粗'],['wiki','↗','双链'],['literal','/','输入斜杠']
+ ['table','▦','表格'],['todo','☑','待办'],['bold','B','加粗'],['wiki','↗','双链'],['quote','❝','引用'],['callout','💡','提示块'],['warning','⚠','警告块'],['divider','—','分割线'],['literal','/','输入斜杠']
 ];
 function initBlocks(){
   document.addEventListener('selectionchange',()=>document.activeElement?.capture?.());
@@ -72,7 +72,8 @@ function slashKey(e){
       if(!(key+name+icon+(aliases[key]||'')).toLowerCase().includes(input.value.toLowerCase()))continue;
       const b=button(name,()=>{
         resume();
-        if(key==='literal')insert('/');
+        if(key==='divider')insert('\n---\n');
+        else if(key==='literal')insert('/');
         else $('format').onclick({target:{dataset:{format:key}}});
       });
       const symbol=node('span',icon);symbol.setAttribute('aria-hidden','true');
@@ -115,9 +116,9 @@ function splitDocument(text){
   for(let i=0;i<lines.length;){
     const start=i,match=lines[i].match(/^```([\w+-]*) *$/);
     let part;
-    const file=lines[i].match(/^\[\[附件:([a-f0-9-]{36})(?:\|(\d{1,3}))?\]\]$/);
+    const file=parseAttachment(lines[i]);
     if(file){
-      part={type:'file',id:file[1],width:Math.min(100,Math.max(20,Number(file[2]||100)))};
+      part={type:'file',...file};
       i++;
     }else if(match){
       let j=i+1;
@@ -181,13 +182,28 @@ function buildEditor(start,end=start,activate){
       const slider=node('input'),holder=node('div');
       slider.type='range';slider.min=20;slider.max=100;slider.value=part.width;
       slider.setAttribute('aria-label','图片宽度');slider.hidden=true;
-      holder.style.width=slider.value+'%';
-      slider.oninput=()=>{
-        holder.style.width=slider.value+'%';
-        part.raw='[[附件:'+part.id+'|'+slider.value+']]';sync();position();
+      const align=node('select'),caption=node('input');
+      for(const [key,label] of [['left','居左'],['center','居中'],['right','居右']])align.add(new Option(label,key));
+      align.value=part.align;align.setAttribute('aria-label','图片对齐');
+      caption.placeholder='添加图片说明';caption.maxLength=180;caption.value=part.caption;
+      caption.setAttribute('aria-label','图片说明');caption.hidden=align.hidden=true;
+      function layout(){
+        holder.style.width=slider.value+'%';holder.dataset.align=align.value;
+      }
+      layout();
+      slider.oninput=align.onchange=caption.oninput=()=>{
+        layout();
+        const extra=caption.value||align.value!=='left'?'|'+align.value+'|'+encodeURIComponent(caption.value.toWellFormed()):'';
+        part.raw='[[附件:'+part.id+'|'+slider.value+extra+']]';sync();position();
       };
-      bar.append(node('span','附件'),slider,remove);block.append(holder);
-      fetchFile(part.id,holder).then(()=>slider.hidden=!holder.querySelector('img'));
+      bar.append(node('span','附件'),slider,align,remove);block.append(holder,caption);
+      fetchFile(part.id,holder).then(()=>{
+        const img=holder.querySelector('img');
+        caption.hidden=align.hidden=slider.hidden=!img;
+        if(img)bar.insertBefore(button('修图',()=>editPhoto(img,id=>{
+          part.id=id;slider.oninput();buildEditor();
+        })),remove);
+      });
     }else if(part.type==='code'){
       const lang=node('select'),code=node('textarea'),gutter=node('pre'),grid=node('div');
       for(const key of new Set(['','js','ts','python','sql','html','css','json','bash',part.lang]))lang.add(new Option(key||'代码块',key));

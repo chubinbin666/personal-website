@@ -2,8 +2,8 @@ const notesAppearance = (() => {
   const el = id => document.getElementById(id);
   const menu = el('appearance'), body = document.body, wall = el('wall');
   const info = el('theme-info'), initial = info.textContent;
-  const defaults = {tint:'#f7f9f8',night:false,face:'system-ui',size:16,leading:1.8,fade:55,blur:2};
-  const units = {size:'px',leading:'倍',fade:'%',blur:'px'};
+  const defaults = {tint:'#f7f9f8',night:false,face:'system-ui',size:16,spacing:0,leading:1.8,fade:55,blur:2};
+  const units = {size:'px',spacing:'px',leading:'倍',fade:'%',blur:'px'};
   const swatches = [...menu.querySelectorAll('.row button')];
   let prefix='', folder='', theme, version=0;
   function read(key) {
@@ -26,6 +26,7 @@ const notesAppearance = (() => {
     style.setProperty('--face',theme.face==='serif'?'"Songti SC", SimSun, serif':theme.face);
     style.setProperty('--size',theme.size+'px');
     style.setProperty('--leading',theme.leading);
+    style.setProperty('--spacing',theme.spacing+'px');
     wall.style.opacity=(100-theme.fade)/100;
     wall.style.filter='blur('+theme.blur+'px)';
     for (const [id,unit] of Object.entries(units)) el(id).nextElementSibling.value=theme[id]+unit;

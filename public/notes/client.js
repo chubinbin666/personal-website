@@ -336,6 +336,8 @@ $('mode').onclick=()=>{
 };
 
 const markdownFormats={
+  quote:['> ','','引用',true],callout:['💡 ','','提示',true],warning:['⚠️ ','','注意',true],
+  center:['::center ','','居中',true],right:['::right ','','右对齐',true],left:['','','正文',true],
   todo:['- [ ] ','','待办事项',true],
   wiki:['[[',']]','笔记标题',false],
   table:['| 项目 | ',' |\n| --- | --- |\n| 示例 | 内容 |','说明',true],
@@ -390,6 +392,8 @@ function renderMarkdownPreview(text,preview) {
       code.append(line+'\n');
       continue;
     }
+    if(line==='---'){preview.append(document.createElement('hr'));list=null;continue;}
+    const special=line.match(/^(> |💡 |⚠️ |::center |::right )/);
     const heading=line.match(/^(#{1,3}) +/);
     const bullet=line.match(/^(?:[-*]|\d+\.) +/);
     const listType=/^\d/.test(line)?'ol':'ul';
@@ -401,7 +405,8 @@ function renderMarkdownPreview(text,preview) {
     if (!bullet) list=null;
     const node=document.createElement(heading?'h'+heading[1].length:bullet?'li':'div');
     node.dataset.line=index;
-    const parts=line.slice((heading || bullet)?.[0].length || 0).split(/(\*\*[^*]+\*\*)/);
+    if(special)decorateLine(node,special[0]);
+    const parts=line.slice((special || heading || bullet)?.[0].length || 0).split(/(\*\*[^*]+\*\*)/);
     for (let i=0;i<parts.length;i++) {
       if (i%2) {
         const strong=document.createElement('strong');

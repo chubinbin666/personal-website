@@ -11,7 +11,7 @@ function closeExtras(){
   $('actions').classList.remove('expanded');
 }
 function editFromPreview(event){
-  if(!mobileLayout.matches || event.target.closest('button,input,a,h1,h2,h3,img') || !window.getSelection().isCollapsed)return;
+  if(!mobileLayout.matches || event.target.closest('button,input,a,h1,h2,h3,img,audio,video') || !window.getSelection().isCollapsed)return;
   const line=Number(event.target.closest('[data-line]')?.dataset.line || 0);
   const offset=$('body').value.split('\n').slice(0,line).reduce((n,s)=>n+s.length+1,0);
   const cell=event.target.closest('td,th');
@@ -233,6 +233,7 @@ function initOutline(){
           if(h.hidden)for(const parent of document.querySelectorAll('#preview [aria-expanded=false]'))parent.click();
           h.tabIndex=-1;h.focus({preventScroll:true});
         }else{
+          if(h.hidden)expandEditor();
           const field=h.closest('.prose');
           field.focus({preventScroll:true});getSelection().collapse(h,0);field.capture();
         }
