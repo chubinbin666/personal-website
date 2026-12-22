@@ -397,7 +397,7 @@ function renderMarkdownPreview(text,preview) {
       else {
         const pre=document.createElement('pre');
         code=document.createElement('code');
-        pre.dataset.line=index;pre.append(code);
+        pre.dataset.studio=studioKey(line.slice(3).trim())||'';pre.dataset.line=index;pre.append(code);
         preview.append(pre);
       }
       continue;

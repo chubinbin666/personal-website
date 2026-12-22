@@ -68,7 +68,7 @@ function proseModel(field){
   return {text,pos,point};
 }
 function setupProse(field,raw,base,commit){
-  field.className='prose';
+  field.base=base;field.className='prose';
   field.contentEditable='true';
   field.setAttribute('role','textbox');
   field.setAttribute('aria-label','笔记正文');
@@ -125,7 +125,7 @@ function setupProse(field,raw,base,commit){
   field.onpaste=e=>{
     e.preventDefault();
     if(e.clipboardData.files.length)return upload(e.clipboardData.files[0]);
-    field.capture();insert(e.clipboardData.getData('text/plain').replace(/\r\n?/g,'\n'));
+    field.capture();insert(richPaste(e.clipboardData).replace(/\r\n?/g,'\n'));
   };
   field.ondrop=e=>e.preventDefault();
   field.onkeydown=e=>{

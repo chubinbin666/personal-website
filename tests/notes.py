@@ -108,6 +108,22 @@ with sync_playwright() as p:
         page.locator('#tint').evaluate("el=>{el.value='#112233';el.dispatchEvent(new Event('change'))}")
         page.click('#appearance summary')
         page.click("#add")
+        assert page.evaluate("calculate([['A','B'],['3','=A2*2'],['4','=AVERAGE(A2:A3)'],['5','=SUM(A2:A4)']]).map(row=>row[1])")==['B','6','3.5','12']
+        for key in ('mind','flow','org','timeline','gantt','mermaid','math','board','fold','columns'):
+            page.evaluate("key=>studioDialog(key)",key)
+            if key in ('mind','flow','org','timeline','gantt','mermaid'):
+                image=page.locator("#choices .studio-graph")
+                image.wait_for(timeout=7000)
+                image.evaluate("img=>img.decode()")
+                assert image.evaluate("img=>img.naturalWidth")
+            elif key=='math':
+                assert page.locator('#choices math').count()
+            elif key=='board':
+                assert page.locator('#choices canvas').count()
+            page.click('#close-panel')
+        with page.expect_download() as download:
+            page.evaluate("exportBook([['列'],['3']],{widths:[140],merges:[]})")
+        assert download.value.path().read_bytes()[:2]==b'PK'
         if width>720:
             page.click('.prose')
             session=page.context.new_cdp_session(page)
@@ -562,6 +578,8 @@ with sync_playwright() as p:
         for _ in range(50):
             if page.evaluate("notes.some(n=>n.body==='自动补交')"):break
             page.wait_for_timeout(50)
+        if not page.evaluate("notes.some(n=>n.body==='自动补交')"):
+            print(page.evaluate("({busy,saving,dirty,blocked,queue:queuedHere.size,online:navigator.onLine,msg:$('msg').textContent,drafts:Object.keys(localStorage).filter(k=>k.startsWith(draftPrefix())).map(k=>JSON.parse(localStorage[k]).pending)})"))
         assert page.evaluate("notes.some(n=>n.body==='自动补交')")
         assert len([r for r in rows if r["body"]=="自动补交"])==1
         assert not errors,errors

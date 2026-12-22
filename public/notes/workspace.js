@@ -241,7 +241,15 @@ function enhance(root){
       $('body').value=lines.join('\n');changed();
     };
   }
+  for(const table of root.querySelectorAll('table')){
+    const part=splitDocument(lines.slice(+table.dataset.line).join('\n'))[0];
+    if(part?.type!=='table')continue;
+    const wrap=node('div');wrap.className='sheet-preview';table.before(wrap);wrap.append(table);
+    sheetView(table,part.rows,part.meta,false);
+  }
+  const specials=[];
   for(const code of root.querySelectorAll('code')){
+    if(code.parentElement.dataset.studio){specials.push(code);continue;}
     const raw=code.textContent;
     code.replaceChildren();
     raw.split(/(\b(?:const|let|function|return|if|for|def|import|SELECT|FROM|WHERE|class|async|await)\b)/g)
@@ -275,6 +283,11 @@ function enhance(root){
       }
       const link=button(title,()=>follow(title));link.className='reference';return link;
     }));
+  }
+  for(const code of specials){
+    const pre=code.parentElement,host=node('section');
+    host.dataset.line=pre.dataset.line;pre.replaceWith(host);
+    renderStudio(host,pre.dataset.studio,code.textContent.replace(/\n$/,''));
   }
 }
 function parseAttachment(text){

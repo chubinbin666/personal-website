@@ -147,6 +147,7 @@ function board(view='board'){
 }
 function updatePaper(){
   const article=document.querySelector('#desk article'),style=article.style;
+  article.dataset.watermark=prefs.watermark||'';
   article.dataset.paper=prefs.paper;article.dataset.theme=prefs.theme;
   for(const key of ['width','margin','reading','editor'])style.setProperty('--'+key,prefs[key]+'px');
   style.setProperty('--reader-face',prefs.readerFace);
@@ -276,6 +277,7 @@ function clearSide(){
   const side=$('side-note');side.hidden=true;side.replaceChildren();side.dataset.dirty='';delete side.dataset.id;
 }
 function initHub(){
+  initStudio();
   $('organize').onclick=showHub;
   $('panel').addEventListener('cancel',()=>{$('choices').replaceChildren();});
   $('unlock').onclick=$('protect').onclick=protect;

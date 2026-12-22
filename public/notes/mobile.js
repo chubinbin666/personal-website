@@ -11,7 +11,7 @@ function closeExtras(){
   $('actions').classList.remove('expanded');
 }
 function editFromPreview(event){
-  if(!mobileLayout.matches || event.target.closest('button,input,a,h1,h2,h3,img,audio,video') || !window.getSelection().isCollapsed)return;
+  if(!mobileLayout.matches || event.target.closest('button,input,a,h1,h2,h3,img,audio,video,.studio-output') || !window.getSelection().isCollapsed)return;
   const line=Number(event.target.closest('[data-line]')?.dataset.line || 0);
   const offset=$('body').value.split('\n').slice(0,line).reduce((n,s)=>n+s.length+1,0);
   const cell=event.target.closest('td,th');

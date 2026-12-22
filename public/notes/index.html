@@ -73,6 +73,7 @@ body{--paper:#fff}
 <link rel="stylesheet" href="appearance.css">
 <link rel="stylesheet" href="workspace.css">
 <link rel="stylesheet" href="hub.css">
+<link rel="stylesheet" href="studio.css">
 <link rel="manifest" href="notes.webmanifest">
 <meta name="theme-color" content="#21443d">
 <canvas id="wall" aria-hidden="true"></canvas>
@@ -88,7 +89,7 @@ body{--paper:#fff}
 <button style="--swatch:#dbe7fa">晴蓝</button>
 </section>
 <input id="tint" type="color" aria-label="自定义背景色" value="#f7f9f8">
-<label>正文字体<select id="face"><option value="system-ui">系统默认</option><option value="serif">宋体</option><option value="monospace">等宽</option></select></label>
+<label>正文字体<select id="face"><option value="system-ui">系统默认</option><option value="KaiTi">楷体</option><option value="FangSong">仿宋</option><option value="SimHei">黑体</option><option value="serif">宋体</option><option value="monospace">等宽</option></select></label>
 <label>字号 <input id="size" type="range" min="14" max="28"><output></output></label>
 <label>段距 <input id="spacing" type="range" min="0" max="30" step="2"><output></output></label>
 <label>行距 <input id="leading" type="range" min="1.3" max="2.5" step=".1"><output></output></label>
@@ -138,7 +139,7 @@ body{--paper:#fff}
 <button id="find">查找替换</button><button id="history-btn">历史</button><button id="links">关联</button>
 <button id="md">Markdown</button><button id="pdf">打印 / PDF</button></div>
 <div id="format" role="group" aria-label="正文格式">
-<button id="layout-btn">排版</button><button id="undo">撤销</button><button id="redo">重做</button><button type="button" data-format="heading">标题</button>
+<button id="studio">＋ 插入</button><button id="layout-btn">排版</button><button id="undo">撤销</button><button id="redo">重做</button><button type="button" data-format="heading">标题</button>
 <button type="button" data-format="bold">加粗</button>
 <button type="button" data-format="list">列表</button>
 <button data-format="ordered">编号</button>
@@ -156,6 +157,11 @@ body{--paper:#fff}
 </div>
 <dialog id="panel"><div class="row"><h2 id="panel-title"></h2><button id="close-panel">关闭</button></div><section id="choices"></section></dialog>
 </main>
+<script src="vendor/katex.min.js"></script>
+<script src="vendor/exceljs.min.js"></script>
+<script src="vendor/mermaid.min.js"></script>
+<script src="studio.js"></script>
+<script src="sheets.js"></script>
 <script src="appearance.js"></script>
 <script src="sdk.js"></script>
 <script src="session.js"></script>

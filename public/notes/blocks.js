@@ -5,6 +5,7 @@ const commands=[
  ['ordered','1.','有序列表'],['list','•','无序列表'],['code','{ }','代码块'],
  ['table','▦','表格'],['todo','☑','待办'],['bold','B','加粗'],['wiki','↗','双链'],['quote','❝','引用'],['callout','💡','提示块'],['warning','⚠','警告块'],['divider','—','分割线'],['literal','/','输入斜杠']
 ];
+commands.push(...Object.entries(studioTypes).map(([key,[label]])=>[key,'＋',label]),['excel','X','导入 Excel']);
 function initBlocks(){
   document.addEventListener('selectionchange',()=>document.activeElement?.capture?.());
   $('format').addEventListener('mousedown',e=>{if(e.target.closest('[data-format]'))e.preventDefault();});
@@ -72,7 +73,9 @@ function slashKey(e){
       if(!(key+name+icon+(aliases[key]||'')).toLowerCase().includes(input.value.toLowerCase()))continue;
       const b=button(name,()=>{
         resume();
-        if(key==='divider')insert('\n---\n');
+        if(Object.hasOwn(studioTypes,key))studioDialog(key);
+        else if(key==='excel')importBook();
+        else if(key==='divider')insert('\n---\n');
         else if(key==='literal')insert('/');
         else $('format').onclick({target:{dataset:{format:key}}});
       });
@@ -141,6 +144,7 @@ function splitDocument(text){
   return parts;
 }
 function buildEditor(start,end=start,activate){
+  if($('block-plus'))$('block-plus').hidden=true;
   hideSlash();
   const box=$('blocks'),body=$('body'),parts=splitDocument(body.value);
   releaseFiles();box.replaceChildren();
@@ -204,6 +208,12 @@ function buildEditor(start,end=start,activate){
           part.id=id;slider.oninput();buildEditor();
         })),remove);
       });
+    }else if(part.type==='code'&&studioKey(part.lang)){
+      const key=studioKey(part.lang),host=node('section');
+      bar.append(node('span',studioTypes[key][0]),button('编辑内容',()=>studioDialog(key,part.text,raw=>{
+        part.raw=raw;sync();buildEditor();
+      })),remove);
+      block.append(host);renderStudio(host,key,part.text);
     }else if(part.type==='code'){
       const lang=node('select'),code=node('textarea'),gutter=node('pre'),grid=node('div');
       for(const key of new Set(['','js','ts','python','sql','html','css','json','bash',part.lang]))lang.add(new Option(key||'代码块',key));
@@ -245,20 +255,42 @@ function buildEditor(start,end=start,activate){
           const tr=node('tr');table.append(tr);
           row.forEach((value,c)=>{
             const cell=node(r?'td':'th'),input=node('input');
-            input.value=value;input.setAttribute('aria-label','第'+(r+1)+'行 第'+(c+1)+'列');
+            input.value=value.replaceAll('&#124;','|');input.setAttribute('aria-label','第'+(r+1)+'行 第'+(c+1)+'列');
             input.oninput=()=>{row[c]=input.value.replaceAll('|','&#124;');update();};
             input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();table.rows[r+1]?.cells[c].firstChild.focus();}};
             cell.append(input);tr.append(cell);
+            if(!c){const grip=node("span");grip.className="row-grip";cell.append(grip);}
             if(!r){const grip=node('span');grip.className='grip';cell.append(grip);}
           });
         });
         layoutSheet(table,part.meta.widths,part.meta.merges);
+        sheetView(table,rows,part.meta,true);
       }
+      table.addEventListener('change',()=>sheetView(table,rows,part.meta,true));
       bar.append(remove);
       sheetControls(table,bar,rows,part.separator,part.meta,update,draw);
       draw();
       if(part===initial)table.rows[1].cells[0].firstChild.focus();
     }
+    bar.append(button('块操作',()=>{
+      const menu=panel('内容块'),index=parts.indexOf(part);
+      const finish=()=>{closePanel();sync();buildEditor();};
+      menu.append(button('复制一份',()=>{
+        if(body.value.length+part.raw.length+1>body.maxLength)return message('正文过长。');
+        parts.splice(index+1,0,{raw:part.raw});finish();
+      }));
+      for(const [label,d] of [['上移',-1],['下移',1]]){
+        let target=index+d;
+        while(parts[target]?.type==='text'&&!parts[target].raw.trim())target+=d;
+        if(parts[target])menu.append(button(label,()=>{
+          [parts[index],parts[target]]=[parts[target],parts[index]];finish();
+        }));
+      }
+      if(part.type==='table')menu.append(button('转为纯文本',()=>{
+        part.raw=part.rows.map(row=>row.join('  ')).join('\n');
+        finish();
+      }));
+    }));
   });
   if(parts.at(-1).type!=='text')addSpace(parts.length);
 }

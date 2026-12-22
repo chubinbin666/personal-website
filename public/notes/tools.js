@@ -23,7 +23,7 @@ function stepEdit(delta){
 const inks=['black', 'gray', 'red', 'orange', 'green', 'teal', 'blue', 'purple', 'pink'],highlights=['rose', 'peach', 'mark', 'mint', 'aqua', 'sky', 'lavender', 'blush', 'silver'];
 function decorated(parent,value,depth=0){
   if(depth>10){parent.append(value);return;}
-  const re=/<(i|u|s|black|red|orange|amber|green|teal|blue|purple|pink|gray|rose|peach|mark|mint|aqua|sky|lavender|blush|silver)>([^\n]+?)<\/\1>/g;
+  const re=/<(sup|sub|i|u|s|black|red|orange|amber|green|teal|blue|purple|pink|gray|rose|peach|mark|mint|aqua|sky|lavender|blush|silver)>([^\n]+?)<\/\1>/g;
   let last=0;
   for(const m of value.matchAll(re)){
     if(m.index>last)parent.append(value.slice(last,m.index));
@@ -216,6 +216,9 @@ function initTools(){
   const actions=node('div');bar.append(actions);
   for(const [k,label] of Object.entries({b:'加粗',i:'斜体',u:'下划线',s:'删除线'})){
     const b=button(label,()=>applyMark(k));b.dataset.style=k;actions.append(b);
+  }
+  for(const [key,label] of [['sup','上标'],['sub','下标']]){
+    const b=button(label,()=>applyMark(key));b.dataset.style=key;actions.append(b);
   }
   const painter=button('格式刷',()=>applyMark(brush?'paint':'copyStyle'));painter.id='brush';
   const close=button('×',dismissPalette);close.setAttribute('aria-label','关闭格式栏');
@@ -463,10 +466,10 @@ function sheetMeta(text,cols){
   const fallback={widths:Array(cols).fill(140),merges:[]};
   if(!text)return fallback;
   try{
-    const {widths,merges}=JSON.parse(text.slice(7,-3));
+    const {widths,merges,view}=JSON.parse(text.slice(7,-3));
     if(widths.length!==cols||!widths.every(n=>Number.isInteger(n)&&n>=90&&n<=640)||!Array.isArray(merges)||merges.length>750)return fallback;
     if(!merges.every(a=>Array.isArray(a)&&a.length===4&&a.every(n=>Number.isInteger(n)&&n>=0)&&a[2]&&a[3]&&a[2]*a[3]<=1500))return fallback;
-    return {widths,merges};
+    return {widths,merges,view:view&&typeof view==='object'&&!Array.isArray(view)?view:{}};
   }catch{return fallback;}
 }
 function sheetControls(table,bar,rows,separator,meta,update,draw){
@@ -475,6 +478,7 @@ function sheetControls(table,bar,rows,separator,meta,update,draw){
   function refresh(){update();draw();}
   function unmerge(){merges.length=0;}
   function shift(axis,index,delta){
+    shiftSheetView(meta.view,axis,index,delta);
     for(let i=merges.length-1;i>=0;i--){
       const m=merges[i];
       if(index<m[axis]||index===m[axis]&&delta>0)m[axis]+=delta;
@@ -512,7 +516,7 @@ function sheetControls(table,bar,rows,separator,meta,update,draw){
   menu.add(new Option('选中格操作',''));
   Object.keys(commands).forEach(label=>menu.add(new Option(label,label)));
   menu.onchange=()=>{const action=commands[menu.value];menu.value='';action?.();};
-  bar.append(button('＋ 行',()=>addRow(rows.length)),button('＋ 列',()=>addCol(widths.length)),menu,remove);
+  bar.append(button('＋ 行',()=>addRow(rows.length)),button('＋ 列',()=>addCol(widths.length)),menu,button('表格工具',()=>sheetSettings(table,rows,meta,r,c,refresh)),remove);
   table.onpaste=e=>{
     const text=e.clipboardData.getData('text/plain');
     if(!text.includes('\t')&&!text.includes('\n'))return;
@@ -532,6 +536,14 @@ function sheetControls(table,bar,rows,separator,meta,update,draw){
     refresh();
   };
   table.onpointerdown=e=>{
+    const edge=e.target.closest(".row-grip");
+    if(edge){
+      const tr=edge.closest("tr"),index=tr.rowIndex,y=e.clientY,h=tr.offsetHeight;
+      meta.view??={};meta.view.heights??={};
+      edge.setPointerCapture(e.pointerId);
+      edge.onpointermove=ev=>{const n=Math.round(Math.max(36,Math.min(300,h+ev.clientY-y)));meta.view.heights[index]=n;tr.style.height=n+"px";};
+      edge.onlostpointercapture=()=>{edge.onpointermove=null;update();};return;
+    }
     const handle=e.target.closest('.grip');if(!handle)return;
     const index=handle.parentNode.cellIndex,x=e.clientX,w=widths[index];
     handle.setPointerCapture(e.pointerId);
