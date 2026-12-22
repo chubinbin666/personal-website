@@ -1,0 +1,202 @@
+{
+  "source_file": "yonghegong_guide_v2_1.html",
+  "original_version": "V2.1",
+  "bytes": 59040,
+  "sha256": "2e296ad768f079654690e5e925749d93243104d9231ad6576021f1c76f621c60",
+  "hall_count": 20,
+  "map_link_count": 25,
+  "goal_cards": 10,
+  "category_filters": 11,
+  "sections": [
+    "map",
+    "ritual",
+    "goals",
+    "halls",
+    "faq",
+    "references"
+  ],
+  "hall_entries": [
+    {
+      "id": "gate",
+      "title": "雍和门殿（天王殿）",
+      "tags": [
+        "平安",
+        "家庭",
+        "心安"
+      ]
+    },
+    {
+      "id": "main",
+      "title": "雍和宫殿（正殿）",
+      "tags": [
+        "事业",
+        "财运",
+        "家庭",
+        "平安"
+      ]
+    },
+    {
+      "id": "lecture",
+      "title": "讲经殿（显宗殿）",
+      "tags": [
+        "学业",
+        "平安",
+        "心安"
+      ]
+    },
+    {
+      "id": "tantra",
+      "title": "密宗殿",
+      "tags": [
+        "心安",
+        "平安",
+        "事业"
+      ]
+    },
+    {
+      "id": "longevity",
+      "title": "永佑殿",
+      "tags": [
+        "健康",
+        "长寿",
+        "家庭",
+        "平安"
+      ]
+    },
+    {
+      "id": "time",
+      "title": "时轮殿（数学殿）",
+      "tags": [
+        "事业",
+        "心安",
+        "平安",
+        "学业"
+      ]
+    },
+    {
+      "id": "medicine",
+      "title": "药师殿（医学殿）",
+      "tags": [
+        "健康",
+        "长寿",
+        "家庭"
+      ]
+    },
+    {
+      "id": "west",
+      "title": "西配殿（八大菩萨）",
+      "tags": [
+        "学业",
+        "事业",
+        "姻缘",
+        "家庭",
+        "心安"
+      ]
+    },
+    {
+      "id": "east",
+      "title": "东配殿（五尊本尊与护法）",
+      "tags": [
+        "财运",
+        "事业",
+        "平安"
+      ]
+    },
+    {
+      "id": "wheel",
+      "title": "法轮殿（大经堂）",
+      "tags": [
+        "事业",
+        "学业",
+        "心安"
+      ]
+    },
+    {
+      "id": "ordination",
+      "title": "戒台楼",
+      "tags": []
+    },
+    {
+      "id": "panchen",
+      "title": "班禅楼",
+      "tags": []
+    },
+    {
+      "id": "yam",
+      "title": "雅曼达嘎楼",
+      "tags": [
+        "事业",
+        "财运",
+        "平安"
+      ]
+    },
+    {
+      "id": "zhao",
+      "title": "昭佛楼（照佛楼）",
+      "tags": [
+        "家庭",
+        "平安",
+        "心安"
+      ]
+    },
+    {
+      "id": "wan",
+      "title": "万福阁（大佛楼）",
+      "tags": [
+        "事业",
+        "平安",
+        "心安"
+      ]
+    },
+    {
+      "id": "yan",
+      "title": "延绥阁",
+      "tags": [
+        "心安",
+        "学业"
+      ]
+    },
+    {
+      "id": "kang",
+      "title": "永康阁",
+      "tags": [
+        "健康",
+        "长寿",
+        "家庭"
+      ]
+    },
+    {
+      "id": "guanyin",
+      "title": "观音洞",
+      "tags": [
+        "姻缘",
+        "求子",
+        "家庭",
+        "平安"
+      ]
+    },
+    {
+      "id": "sui",
+      "title": "绥成殿",
+      "tags": [
+        "平安",
+        "健康",
+        "长寿",
+        "家庭",
+        "心安"
+      ]
+    },
+    {
+      "id": "aux",
+      "title": "西顺山楼 · 东顺山楼",
+      "tags": []
+    }
+  ],
+  "static_checks": {
+    "all_internal_anchor_targets_present": true,
+    "duplicate_ids": 0,
+    "original_source_unchanged": true
+  },
+  "runtime_tests": "not run in this transfer",
+  "public_deployment": "not performed"
+}

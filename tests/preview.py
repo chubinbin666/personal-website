@@ -21,9 +21,14 @@ with sync_playwright() as p:
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.goto(url, timeout=15000)
         assert page.locator(".feature").count()==2
-        page.locator(".feature").first.click()
-        assert "北京" in page.inner_text("#body")
-        page.keyboard.press("Escape")
+        page.fill("input","雍和宫礼佛指南")
+        with page.expect_popup() as guide:
+            page.locator(".feature").click()
+        guide.value.wait_for_selector('#login')
+        assert not guide.value.locator('#map').count()
+        guide.value.click('.workbench')
+        guide.value.wait_for_selector('#featured')
+        guide.value.close()
         page.fill("input","食谱")
         with page.expect_popup() as popup:
             page.locator(".food").click()

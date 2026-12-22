@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>雍和宫 · 私人指南</title>
+<link rel="stylesheet" href="guide.css">
+<body>
+<div id="gate-panel">
+  <a class="workbench" href="../../">← 返回个人数字工作台</a>
+  <img src="../../temple.svg" alt="">
+  <h1>雍和宫礼佛指南</h1>
+  <p>仅本人可见，请使用工作台账号登录。</p>
+  <form id="login" hidden>
+    <label>邮箱<input type="email" id="email" autocomplete="username" required></label>
+    <label>密码<input type="password" id="password" autocomplete="current-password" required></label>
+    <label><input type="checkbox" id="remember" checked> 在此设备记住我 7 天</label>
+    <button>登录并查看</button>
+  </form>
+  <noscript>请启用 JavaScript 验证身份。</noscript>
+</div>
+<div id="account"><span role="status" id="msg">正在验证登录状态…</span>
+<button id="logout" hidden>退出登录</button></div>
+<div id="content"></div>
+<script src="../../notes/sdk.js"></script>
+<script src="../../notes/session.js"></script>
+<script src="guide.js"></script>
+<script src="access.js"></script>
+</body></html>
