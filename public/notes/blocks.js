@@ -6,11 +6,8 @@ const commands=[
  ['table','▦','表格'],['todo','☑','待办'],['bold','B','加粗'],['wiki','↗','双链'],['literal','/','输入斜杠']
 ];
 function initBlocks(){
-  new ResizeObserver(()=>{
-    for(const field of document.querySelectorAll('#blocks .prose')){
-      if(field.clientWidth){field.style.height='auto';field.style.height=field.scrollHeight+3+'px';}
-    }
-  }).observe($('blocks'));
+  document.addEventListener('selectionchange',()=>document.activeElement?.capture?.());
+  $('format').addEventListener('mousedown',e=>{if(e.target.closest('[data-format]'))e.preventDefault();});
   $('source').onclick=()=>{
     const raw=$('source').getAttribute('aria-pressed')!=='true';
     $('source').setAttribute('aria-pressed',String(raw));
@@ -25,8 +22,6 @@ function initBlocks(){
   document.addEventListener('scroll',e=>{if(e.target!==$('slash'))hideSlash();},true);
   window.addEventListener('resize',hideSlash);
   $('body').onkeydown=slashKey;
-  $('blocks').oncompositionstart=$('body').oncompositionstart;
-  $('blocks').oncompositionend=$('body').oncompositionend;
 }
 function hideSlash(){
   $('slash').hidden=true;
@@ -34,17 +29,24 @@ function hideSlash(){
 }
 function slashKey(e){
   if(e.key!=='/' || e.isComposing || e.metaKey || e.ctrlKey || e.altKey)return;
-  const field=e.target, pos=field.selectionStart;
-  if(pos && !/\s/.test(field.value[pos-1]))return;
+  const field=e.currentTarget,rich=field.isContentEditable;
+  const pos=rich?$('body').selectionStart:field.selectionStart;
+  const raw=rich?$('body').value:field.value;
+  const saved=rich?getSelection().getRangeAt(0).cloneRange():null;
+  if(pos && !/\s/.test(raw[pos-1]))return;
   e.preventDefault();
   const menu=$('slash');
-  const mirror=node('div',field.value.slice(0,pos)),marker=node('span','|');
-  mirror.append(marker,field.value.slice(pos));
+  const mirror=node('div',raw.slice(0,pos)),marker=node('span','|');
+  mirror.append(marker,raw.slice(pos));
   const css=getComputedStyle(field),rect=field.getBoundingClientRect();
   Object.assign(mirror.style,{position:'fixed',visibility:'hidden',left:rect.left+'px',top:rect.top+'px',
     width:field.clientWidth+'px',font:css.font,padding:css.padding,lineHeight:css.lineHeight,whiteSpace:'pre-wrap',overflowWrap:'break-word'});
   document.body.append(mirror);
-  const caret=marker.getBoundingClientRect();
+  const caret=saved?.getClientRects()[0]||marker.getBoundingClientRect();
+  function resume(){
+    hideSlash();field.focus({preventScroll:true});
+    if(saved){getSelection().removeAllRanges();getSelection().addRange(saved);field.capture();}
+  }
   mirror.remove();
   const top=caret.top-field.scrollTop;
   const input=node('input'),items=node('div');
@@ -65,7 +67,7 @@ function slashKey(e){
     for(const [key,icon,name] of commands){
       if(!(key+name+icon).toLowerCase().includes(input.value.toLowerCase()))continue;
       const b=button(name,()=>{
-        hideSlash();field.focus();
+        resume();
         if(key==='literal')insert('/');
         else $('format').onclick({target:{dataset:{format:key}}});
       });
@@ -77,7 +79,7 @@ function slashKey(e){
   input.oninput=populate;
   input.onkeydown=event=>{
     if(event.isComposing)return;
-    if(event.key==='Escape'){hideSlash();field.focus();}
+    if(event.key==='Escape'){resume();}
     if(event.key==='Enter'){event.preventDefault();items.children[index]?.click();}
     if(['ArrowDown','ArrowUp'].includes(event.key)&&items.children.length){
       event.preventDefault();index=(index+(event.key==='ArrowDown'?1:-1)+items.children.length)%items.children.length;select();
@@ -127,7 +129,7 @@ function buildEditor(start,end=start,activate){
   hideSlash();
   const box=$('blocks'),body=$('body'),parts=splitDocument(body.value);
   box.replaceChildren();
-  box.hidden=body.hidden || $('source').getAttribute('aria-pressed')==='true' || !parts.some(p=>p.type!=='text');
+  box.hidden=body.hidden || $('source').getAttribute('aria-pressed')==='true';
   body.classList.toggle('source-only',!box.hidden);
   if(box.hidden)return;
   const offset=p=>parts.slice(0,parts.indexOf(p)).reduce((n,x)=>n+x.raw.length+1,0);
@@ -137,27 +139,16 @@ function buildEditor(start,end=start,activate){
   }
   const initial=parts.find(p=>offset(p)===activate);
   function addSpace(index){
-    const field=node('textarea');
-    field.className='prose';field.rows=1;field.placeholder='继续输入，或按 /';
+    const field=node('div');
     let part=parts[index]?.type==='text'?parts[index]:null;
-    field.value=part?.raw||'';
-    if(part)field.dataset.start=offset(part);
-    function size(){field.style.height='auto';field.style.height=field.scrollHeight+3+'px';}
-    function select(){
-      const base=part?offset(part):index===0?0:body.value.length;
-      body.setSelectionRange(base+field.selectionStart,base+field.selectionEnd);
-    }
-    field.oninput=()=>{
+    const base=()=>part?offset(part):index===0?0:body.value.length;
+    field.dataset.start=base();
+    box.append(field);
+    setupProse(field,part?.raw||'',base,text=>{
       if(!part){part={type:'text'};parts.splice(index===0?0:parts.length,0,part);}
-      part.raw=field.value;sync();select();size();
-    };
-    field.onfocus=field.onselect=field.onkeyup=field.onclick=select;
-    field.onkeydown=slashKey;
-    field.onpaste=body.onpaste;
-    box.append(field);size();
-    if(part && start>=offset(part) && start<=offset(part)+part.raw.length){
-      field.focus();field.setSelectionRange(start-offset(part),end-offset(part));select();
-    }
+      part.raw=text;sync();
+    });
+    if(part && start>=base() && start<=base()+part.raw.length)field.restore(start-base(),end-base());
   }
   if(parts[0].type!=='text')addSpace(0);
   parts.forEach((part,i)=>{

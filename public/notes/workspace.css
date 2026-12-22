@@ -147,3 +147,16 @@ main.wrap{width:min(1540px,96%)}
   #desk #format{overscroll-behavior-x:contain}
   #desk #blocks .code-grid textarea,#desk .sheet input{font-size:16px}
 }
+#desk #blocks .prose{white-space:pre-wrap;overflow-wrap:anywhere;outline:none;line-height:var(--leading,1.8);cursor:text}
+#desk #blocks .prose:only-child{min-height:42vh}
+#desk #blocks .prose:focus{background:none}
+.prose>div{min-height:1.6em;scroll-margin-block:70px 105px}
+.prose>[data-kind^=h]{font-weight:700;line-height:1.45;margin:0.65em 0 0.3em}
+.prose>[data-kind=h1]{font-size:1.65em}
+.prose>[data-kind=h2]{font-size:1.35em}
+.prose>[data-kind=h3]{font-size:1.15em}
+.prose>[data-marker]:not([data-marker=""]){padding-left:2em;position:relative}
+.prose>[data-marker]:not([data-marker=""])::before{content:attr(data-marker);position:absolute;left:0;min-width:1.6em;text-align:center;color:#4679df}
+.prose>[data-kind=task]::before{cursor:pointer;font-size:1.15em;line-height:1.5}
+.prose>[data-marker="☑"]{color:#73869b;text-decoration:line-through}
+.prose:has(>div:only-child[data-kind=text]>br:only-child)::before{content:'输入正文，或按 / 插入内容';position:absolute;opacity:.48;pointer-events:none}

@@ -21,10 +21,11 @@ function editFromPreview(event){
   if(!$('blocks').hidden){
     const part=[...$('blocks').querySelectorAll('[data-start]')].reverse().find(p=>Number(p.dataset.start)<=offset);
     start=Number(part?.dataset.start||0);
-    field=part?.matches('textarea')?part:part?.querySelector('table')?.rows[row]?.cells[col]?.firstChild || part?.querySelector('textarea,input') || $('blocks').querySelector('textarea');
+    field=part?.matches('.prose')?part:part?.querySelector('table')?.rows[row]?.cells[col]?.firstChild || part?.querySelector('textarea,input') || $('blocks').querySelector('textarea');
   }
   field.focus({preventScroll:true});
-  if(field.matches('#body,.prose'))field.setSelectionRange(offset-start,offset-start);
+  if(field.matches('.prose'))field.restore(offset-start);
+  else if(field.matches('#body'))field.setSelectionRange(offset-start,offset-start);
   field.scrollIntoView({block:'nearest'});
 }
 function initMobile(){

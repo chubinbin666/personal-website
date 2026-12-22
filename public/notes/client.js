@@ -347,6 +347,7 @@ const markdownFormats={
 $('format').onclick=event=>{
   const key=event.target.dataset.format;
   if(key==='table'||key==='code')return insertBlock(key);
+  if(richFormat(key))return;
   const format=markdownFormats[key];
   if (!format) return;
   const textarea=$('body');

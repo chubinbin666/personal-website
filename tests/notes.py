@@ -98,13 +98,35 @@ with sync_playwright() as p:
         page.locator('#tint').evaluate("el=>{el.value='#112233';el.dispatchEvent(new Event('change'))}")
         page.click('#appearance summary')
         page.click("#add")
+        if width>720:
+            page.click('.prose')
+            session=page.context.new_cdp_session(page)
+            session.send('Input.imeSetComposition',dict(text='shan',selectionStart=4,selectionEnd=4))
+            assert page.evaluate('composing')
+            session.send('Input.insertText',dict(text='山间'))
+            assert not page.evaluate('composing')
+            assert page.input_value('#body')=='山间',page.input_value('#body')
+            page.keyboard.press('Control+a')
+            page.keyboard.press('Control+b')
+            assert page.input_value('#body')=='**山间**',page.input_value('#body')
+            page.keyboard.press('Control+b')
+            assert page.input_value('#body')=='山间',page.input_value('#body')
+            page.keyboard.press('End')
+            page.keyboard.press('Enter')
+            page.locator('.prose').evaluate("""el=>{const d=new DataTransfer();d.setData('text/plain','## 会议\\n- 记录\\n<img src=x>');el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:d,cancelable:true}))}""")
+            assert page.input_value('#body')=='山间\n## 会议\n- 记录\n<img src=x>'
+            assert not page.locator('.prose img').count()
         page.fill('#title','第一篇')
-        page.fill('#body','# SQL\n<img src=x>\n')
-        page.locator('#body').evaluate('(el)=>el.setSelectionRange(el.value.length,el.value.length)')
+        page.click('#source')
+        page.fill('#body','# SQL\n<img src=x>\n练习')
+        page.click('#source')
+        assert page.inner_text('.prose [data-kind=h1]')=='SQL'
+        page.locator('.prose').evaluate('(el)=>el.restore(18,20)')
         page.click('[data-format=bold]')
-        page.locator('#body').evaluate('(el)=>el.setSelectionRange(el.value.length,el.value.length)')
+        assert page.inner_text('.prose b')=='练习'
         page.click('[data-format=list]')
-        page.locator('#body').evaluate('(el)=>el.setSelectionRange(el.value.length,el.value.length)')
+        assert page.locator('.prose [data-kind=bullet]').count()==1
+        page.locator('.prose').evaluate('(el)=>el.restore(100)')
         if width>720:
             page.click('#toggle-dir')
             assert not page.is_visible('#library')
@@ -239,6 +261,7 @@ with sync_playwright() as p:
         if width==320: page.click('#back')
         page.click('#add')
         page.fill('#title','周记')
+        page.click('#source')
         page.fill('#body','# 山间周记\n- [ ] 整理旅行照片\n[[三级目录样例]] #旅行\n| 地点 | 日期 |\n| --- | --- |\n| 北京 | 周六 |\n')
         page.locator("#state",has_text="已保存").wait_for(timeout=6000)
         assert '#旅行' in rows[-1]['body']

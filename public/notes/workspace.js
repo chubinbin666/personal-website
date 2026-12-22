@@ -309,9 +309,9 @@ function initWorkspace(){
     if(!refs.length)box.append('使用 [[笔记标题]] 创建链接。');
     refs.forEach(n=>box.append(button(n.title,()=>openNote(n))));
   };
-  for(const field of [$('title'),$('body')]){
-    field.oncompositionstart=()=>{composing=true;clearTimeout(timer);};
-    field.oncompositionend=()=>{composing=false;if(dirty)scheduleSave();};
+  for(const field of [$('title'),$('body'),$('blocks')]){
+    field.addEventListener('compositionstart',()=>{composing=true;clearTimeout(timer);});
+    field.addEventListener('compositionend',()=>{composing=false;if(dirty)scheduleSave();});
   }
   initBlocks();
 }
