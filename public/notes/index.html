@@ -26,10 +26,76 @@ aside,article{background:white;border-radius:18px;min-width:0;padding:20px}
 #list time{display:block;font-size:12px}
 #remove{color:#a33426}
 .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+#format{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#format button{border:1px solid #d5e0ed;border-radius:8px;background:#f3f7fd;color:#173952;min-height:40px}
+#preview pre{padding:12px;border-radius:8px;background:#f3f7fd;white-space:pre-wrap}
+#preview code{font-family:ui-monospace,monospace}
 #preview{white-space:pre-wrap;overflow-wrap:anywhere;min-height:35vh}
-@media(max-width:720px){#desk{display:block}#list{max-height:25vh}article{margin-top:12px}aside,article{padding:14px}}
+#folders{border:1px solid #d5e0ed;border-radius:10px;margin-top:8px}
+#folder-tree button{display:block;width:100%;text-align:left;overflow-wrap:anywhere}
+#folder-tree button[aria-current=true]{background:#dfebff}
+#folder-tree [data-depth="2"]{padding-inline-start:26px}
+#folder-tree [data-depth="3"]{padding-inline-start:40px}
+#folder-current{overflow-wrap:anywhere;color:#304565;font-size:14px}
+#folder-target{max-width:100%;display:block;padding:7px;font:inherit;margin:6px 0 10px}
+#list button b,.summary{display:block}
+.summary{color:#485870;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list time{color:#485870;margin-top:3px}
+#state{font-size:13px;background:#eef3fa;color:#304565;border-radius:10px;padding:6px 10px}
+#state[data-dirty=true]{background:#fff0d7;color:#744414}
+details summary{cursor:pointer;padding:8px;color:#214783}
+.menu[open]{background:#f1f6fc;border-radius:10px}
+#outline{border:1px solid #d5e0ed;border-radius:10px;margin:10px 0}
+#outline-list{display:block;width:100%;padding:4px;margin:0}
+#preview strong{display:inline;letter-spacing:normal;font-size:inherit}
+#outline-list button{text-align:left;display:block;width:100%;overflow-wrap:anywhere}
+#outline-list button[data-level="2"]{padding-left:24px}
+#outline-list button[data-level="3"]{padding-left:36px}
+#back{display:none}
+@media(max-width:720px){
+  #desk{display:block}
+  #desk:not([data-view=detail]) article,#desk[data-view=detail] aside{display:none}
+  #list{max-height:none}
+  #back{display:inline-block}
+  aside,article{padding:14px}
+  article textarea,article #preview{min-height:48vh}
+}
+body{--paper:#fff}
+#desk :is(aside,article,input,textarea),#appearance[open]{background-color:var(--paper)}
+#appearance{margin-left:auto;position:relative;border-radius:12px}
+#appearance summary{white-space:nowrap}
+#palette{position:absolute;right:0;top:100%;z-index:5;width:215px;padding:14px;background:white;border:1px solid #dae4ee;border-radius:14px;box-shadow:0 10px 32px #18284020}
+#palette button{border-radius:8px;background:var(--swatch);color:#183730;min-height:44px}
+#palette input{width:100%;height:44px;padding:3px;cursor:pointer}
+#palette small{display:block;text-align:center;margin:0}
+@media(max-width:480px){header .wrap{gap:3px;font-size:14px}#logout{padding:8px}header b{display:none}}
 </style>
-<header><div class="wrap"><a href="../">← CBB Home</a><b>个人笔记</b><button id="logout" style="margin-left:auto" hidden>退出</button></div></header>
+<link rel="stylesheet" href="appearance.css">
+<canvas id="wall" aria-hidden="true"></canvas>
+<header><div class="wrap"><a href="../">← CBB Home</a><b>个人笔记</b><details id="appearance" hidden>
+<summary>外观</summary>
+<section id="palette" aria-label="笔记背景">
+<label id="scope" hidden><input type="checkbox" id="own">独立主题 · <span id="scope-name"></span></label>
+<label><input type="checkbox" id="night">夜间模式</label>
+<section class="row">
+<button style="--swatch:#f7f9f8">默认</button>
+<button style="--swatch:#d6eae1">松青</button>
+<button style="--swatch:#f4e5ca">暖纸</button>
+<button style="--swatch:#dbe7fa">晴蓝</button>
+</section>
+<input id="tint" type="color" aria-label="自定义背景色" value="#f7f9f8">
+<label>正文字体<select id="face"><option value="system-ui">系统默认</option><option value="serif">宋体</option><option value="monospace">等宽</option></select></label>
+<label>字号 <input id="size" type="range" min="14" max="28"><output></output></label>
+<label>行距 <input id="leading" type="range" min="1.3" max="2.5" step=".1"><output></output></label>
+<hr>
+背景图片 · 所有文件夹共用
+<input id="photo" aria-label="背景图片" type="file" accept="image/jpeg,image/png,image/webp">
+<label>透明度 <input id="fade" type="range" min="0" max="100"><output></output></label>
+<label>模糊 <input id="blur" type="range" min="0" max="20"><output></output></label>
+<button id="erase">移除图片</button><button id="reset-style">重置样式</button>
+<small id="theme-info" role="status">仅保存在此浏览器</small>
+<button id="finish-style">完成</button>
+</section></details><button id="logout" hidden>退出</button></div></header>
 <main class="wrap">
 <p id="msg" role="status"></p>
 <form id="login" method="dialog" hidden>
@@ -44,20 +110,35 @@ aside,article{background:white;border-radius:18px;min-width:0;padding:20px}
 <div id="desk" hidden>
 <aside>
 <div class="row"><h2>我的笔记</h2><button class="primary" id="add">＋ 新建</button></div>
+<details id="folders" open>
+<summary>文件夹</summary>
+<div id="folder-tree" aria-label="笔记文件夹"></div>
+<div class="row"><button id="folder-create">新建文件夹</button><button id="folder-rename" hidden>重命名</button><button id="folder-delete" hidden>删除文件夹</button></div>
+</details>
+<p id="folder-current">全部笔记</p>
 <input type="search" id="search" placeholder="搜索标题或正文" aria-label="搜索">
 <div id="list"></div>
-<div class="row"><button id="reload">刷新</button><button id="backup">导出</button><button id="restore">导入</button></div>
+<div class="row"><button id="reload">刷新</button><details class="menu" id="list-menu"><summary>更多</summary><button id="backup">导出</button><button id="restore">导入</button></details></div>
 <input hidden id="file" type="file" accept=".json">
 </aside>
 <article>
-<div class="row"><b id="state">新笔记</b><button id="mode">预览</button></div>
+<div class="row"><button id="back">← 笔记列表</button><b id="state" role="status">新笔记</b><button id="mode">预览</button></div>
 <input id="title" maxlength="160" placeholder="笔记标题" aria-label="标题">
-<textarea id="body" maxlength="100000" placeholder="写下思绪，支持 Markdown 标题与列表…" aria-label="正文"></textarea>
+<label for="folder-target">保存位置</label><select id="folder-target"></select>
+<div id="format" role="group" aria-label="正文格式">
+<button type="button" data-format="heading">标题</button>
+<button type="button" data-format="bold">加粗</button>
+<button type="button" data-format="list">列表</button>
+<button type="button" data-format="code">代码块</button>
+</div>
+<textarea id="body" maxlength="100000" placeholder="写下思绪，可用上方按钮添加格式…" aria-label="正文"></textarea>
+<details id="outline" hidden><summary>文章目录</summary><nav id="outline-list" aria-label="文章目录"></nav></details>
 <div id="preview" hidden></div>
-<div class="row"><button id="remove">删除</button><button id="save" class="primary">保存到云端</button></div>
+<div class="row"><button id="save" class="primary">保存到云端</button><details class="menu" id="note-menu"><summary>更多</summary><button id="remove">删除</button></details></div>
 </article>
 </div>
 </main>
+<script src="appearance.js"></script>
 <script src="sdk.js"></script>
 <script src="session.js"></script>
 <script src="client.js"></script>
