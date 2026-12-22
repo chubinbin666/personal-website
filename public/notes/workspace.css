@@ -55,3 +55,56 @@ body>*:not(main),main>*:not(#desk),#desk aside,#desk article>*:not(#preview),#pr
 #desk article:has(#body[hidden]) :is(#template,#folder-target,label[for=folder-target]){display:none}
 #desk #back{font-size:13px}
 }
+@media(min-width:721px){
+main.wrap{width:min(1540px,96%)}
+#desk{grid-template-columns:clamp(250px,23vw,330px) minmax(0,1fr);gap:16px}
+#desk article{grid-column:auto;padding:28px clamp(22px,4vw,72px);min-height:78vh}
+#desk.compact{grid-template-columns:1fr}
+#desk.compact aside{display:none}
+#library{align-self:start;position:sticky;top:12px;max-height:95vh;overflow:auto}
+#desk #title{font-size:28px;font-weight:650;border:0;padding:12px 0}
+#desk #body{border:0;padding:12px 0;min-height:46vh}
+#desk #body:focus{outline:none}
+#desk #format button{border:0;background:transparent;color:inherit}
+#desk #format button:hover{background:#809ac51f}
+#desk #format{border-bottom:1px solid #809ac52b;padding-bottom:5px}
+}
+@media(max-width:720px){#toggle-dir{display:none}}
+#desk #folders{border:0;margin-bottom:16px}
+#folder-tree button{padding:8px 6px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;border-radius:8px}
+#folder-tree button[aria-expanded]:before{content:'▸';display:inline-block;width:20px;color:#7287ab}
+#folder-tree button[aria-expanded=true]:before{content:'▾'}
+#folder-tree .entry:before{content:'≡';display:inline-block;width:18px;color:#7990ab}
+#folder-tree .entry{font-size:14px}
+#folder-tree div{font-size:13px;opacity:.6;padding:4px}
+#folder-controls{border-bottom:1px solid #809ac52b;padding-bottom:10px;margin-bottom:10px}
+#library button:not(.primary){padding-inline-end:8px}
+#library #folder-controls button,#library #trash,#library #reload{font-size:13px;padding:8px}
+#desk #folder-tree button:hover{background:#7898c522}
+#desk #folder-tree .entry[aria-current=true]{box-shadow:inset 3px 0 #4679e9}
+#body.source-only{display:none}
+#desk #blocks textarea{margin:0;resize:none;border:none;outline:none;min-height:0;overflow-y:hidden}
+#desk #blocks .prose{padding:8px 0;font:var(--size,16px)/var(--leading,1.8) var(--face,system-ui);background:transparent}
+.document-block{margin:10px 0 14px;border:1px solid #879bb538;background:#899db510;border-radius:12px;overflow:hidden}
+.block-bar{padding:7px 12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:#596982;font-size:14px}
+.night .block-bar{color:#bcd3ed}
+.block-bar>:first-child{margin-right:auto}
+.block-bar button,#desk .block-bar select{font-size:13px;padding:6px 9px;background:transparent;border:none;color:inherit}
+.block-bar button:hover{background:#869dc422}
+.code-grid{display:grid;grid-template-columns:48px minmax(0,1fr);padding:4px 12px 8px 0}
+.code-grid pre,#desk #blocks .code-grid textarea{font:15px/24px ui-monospace,Consolas,monospace;background:transparent;margin:0;padding:0;tab-size:2}
+.code-grid pre{text-align:right;padding-right:16px;color:#8190a4}
+.sheet{overflow:auto}
+.sheet table{border-collapse:collapse;width:100%;table-layout:fixed}
+.sheet td,.sheet th{padding:0;border:1px solid #8296ac50;min-width:120px}
+#desk .sheet input{font-size:15px;margin:0;border-radius:0;border:none;padding:11px;outline-offset:-2px}
+#desk .sheet th input{font-weight:bold;background:#708ec813}
+#slash{position:fixed;z-index:20;width:min(250px,95vw);max-height:min(306px,70vh);overflow:auto;overscroll-behavior:contain;border:1px solid #7993ba40;background:var(--paper);border-radius:12px;padding:6px;box-shadow:0 10px 30px #16264524}
+#slash input{position:sticky;top:-6px;background:var(--paper);margin:0 0 5px;border:0;border-bottom:1px solid #7993ba40;outline:none;border-radius:0;font-size:14px}
+#slash button{display:flex;align-items:center;text-align:left;width:100%;border-radius:6px;padding:8px}
+#slash button span{color:#5484fa;width:38px;font-weight:600}
+#slash button.chosen,#slash button:hover{background:#7798ca23}
+#desk #blocks .prose{min-height:44px;field-sizing:content}
+#desk #blocks .prose:placeholder-shown:not(:focus)::placeholder{color:transparent}
+#desk #blocks .prose:focus{background:#7399c509}
+#desk #blocks .prose:placeholder-shown:hover::placeholder{color:#8894a5}

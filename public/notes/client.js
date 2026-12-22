@@ -4,6 +4,7 @@ const db = supabase.createClient(base, apikey, {
   auth: { storage: loginStorage, detectSessionInUrl:false, storageKey:sessionKey }
 });
 const $ = id => document.getElementById(id);
+const collapsed=new Set();
 let folders=[], folderScope="all";
 let notes=[], active=null, dirty=false, busy=false, user=null;
 const message = text => $('msg').textContent=text;
@@ -17,11 +18,13 @@ const discard = () => {
 };
 function clear() {
   resetWorkspace();
+  collapsed.clear();
   user=null;
   notesAppearance(null);
   notes=[];
   $('list').replaceChildren();
   $('search').value='';
+  $('desk').classList.remove('compact');
   folders=[];
   folderScope='all';
   setView('list');
@@ -41,6 +44,8 @@ function setView(view) {
 }
 function edit(note) {
   switchDraft();
+  $('source').setAttribute('aria-pressed','false');
+  $('source').textContent='源码';
   active=note;
   dirty=false;
   $('title').value=note?.title || '';
@@ -59,35 +64,13 @@ function edit(note) {
   $('body').hidden=false;
   $('format').hidden=false;
   $('mode').textContent='预览';
+  buildEditor();
   render();
 }
 function render() {
-  renderFolders();
   showLinks();
-  const list=$('list');
-  const scroll=list.scrollTop;
-  list.replaceChildren();
-  const term=$('search').value.trim().toLowerCase();
-  for (const note of notes) {
-    if (!term && folderScope!=='all' && (note.folder_id || '')!==folderScope) continue;
-    if (!(note.title+' '+note.body).toLowerCase().includes(term)) continue;
-    const b=document.createElement('button');
-    const title=document.createElement('b');
-    title.textContent=note.title;
-    const summary=document.createElement('span');
-    summary.className='summary';
-    summary.textContent=note.body.replace(/\s+/g,' ').trim().slice(0,120) || '空白笔记';
-    highlight(title,term);highlight(summary,term);
-    b.append(title,summary);
-    b.setAttribute('aria-current',String(note.id===active?.id));
-    const time=document.createElement('time');
-    time.textContent=new Date(note.updated_at).toLocaleString('zh-CN');
-    b.append(time);
-    b.onclick=()=>{if(discard()){message('');edit(note);setView('detail');if(mobileLayout.matches)$('mode').focus({preventScroll:true})}};
-    list.append(b);
-  }
-  list.scrollTop=scroll;
-  if(!list.childElementCount) list.textContent=term?'没有匹配的笔记':'暂无笔记，开始写第一篇吧。';
+  renderFolders();
+  updateRecovery();
 }
 function folderName(id) {
   const folder=folders.find(item=>item.id===id);
@@ -110,22 +93,60 @@ function renderFolders() {
   notesAppearance(user,folders.find(f=>f.id===folderScope));
   const selected=folders.find(folder=>folder.id===folderScope);
   tree.replaceChildren();
-  for (const folder of [{id:'all',name:'全部笔记'},{id:'',name:'未分类'},...orderedFolders()]) {
-    const button=document.createElement('button');
-    button.type='button';
-    button.textContent=folder.name;
-    button.dataset.depth=folder.depth || 0;
-    button.setAttribute('aria-current',String(folderScope===folder.id));
-    button.onclick=()=>{
-      if (folderScope===folder.id || !discard()) return;
-      folderScope=folder.id;
-      if (dirty || !active) edit(active);
-      else render();
-      tree.querySelector('[aria-current=true]')?.focus({preventScroll:true});
-    };
-    tree.append(button);
+  const term=$('search').value.trim().toLowerCase();
+  const list=$('list');
+  list.replaceChildren();
+  list.hidden=!term;
+  $('folders').hidden=$('folder-controls').hidden=!!term;
+  function entry(note,depth){
+    const b=button('',()=>{
+      if(!discard())return;
+      folderScope=note.folder_id || '';
+      message('');edit(note);setView('detail');
+    });
+    b.className='entry';
+    b.style.paddingLeft=(14+depth*15)+'px';
+    b.setAttribute('aria-current',String(active?.id===note.id));
+    const title=node('span',note.title);
+    highlight(title,term);b.append(title);
+    if(term){
+      const i=note.body.toLowerCase().indexOf(term);
+      const snippet=node('span',i<0?folderName(note.folder_id):note.body.slice(Math.max(0,i-12),i+55));
+      snippet.className='summary';highlight(snippet,term);b.append(snippet);
+    }
+    return b;
   }
-  $('folder-current').textContent=folderScope==='all'?'全部笔记':folderName(folderScope);
+  if(term){
+    for(const n of notes)if((n.title+' '+n.body).toLowerCase().includes(term))list.append(entry(n,0));
+    if(!list.childElementCount)list.textContent='没有匹配的笔记';
+  }
+  function branch(folder){
+    const depth=folder.depth||1;
+    const folded=collapsed.has(folder.id);
+    const b=button(folder.name,()=>{
+      if(folded)collapsed.delete(folder.id);else collapsed.add(folder.id);
+      folderScope=folder.id;
+      if(!active && !dirty)renderFolderPicker(folderScope);
+      render();
+    });
+    b.style.paddingLeft=(8+15*(depth-1))+'px';
+    b.setAttribute('aria-label',folder.name);
+    b.setAttribute('aria-expanded',String(!folded));
+    b.setAttribute('aria-current',String(folderScope===folder.id));
+    tree.append(b);
+    if(folded)return;
+    const count=tree.childElementCount;
+    if(folder.id)folders.filter(f=>f.parent_id===folder.id).forEach(branch);
+    for(const n of notes)if((n.folder_id||'')===folder.id)tree.append(entry(n,depth));
+    if(count===tree.childElementCount){
+      const empty=node('div','暂无笔记');empty.style.marginLeft=(30+depth*15)+'px';tree.append(empty);
+    }
+  }
+  if(!term){
+    folders.filter(f=>!f.parent_id).forEach(branch);
+    branch({id:'',name:'未分类'});
+  }
+  $('root-create').hidden=!selected;
   $('folder-create').disabled=selected?.depth===3;
   $('folder-create').textContent=selected
     ? selected.depth===3?'已达三级':'新建子文件夹'
@@ -152,9 +173,11 @@ function askFolderName(label, initial='') {
   return name;
 }
 
-$('folder-create').onclick=()=>{
+$('root-create').onclick=()=>createFolder(null);
+$('folder-create').onclick=()=>createFolder(folderScope);
+function createFolder(id){
   if (!discard()) return;
-  const parent=folders.find(folder=>folder.id===folderScope);
+  const parent=folders.find(folder=>folder.id===id);
   if (parent?.depth===3) return;
   const name=askFolderName(parent?'输入子文件夹名称':'输入文件夹名称');
   if (!name) return;
@@ -162,6 +185,8 @@ $('folder-create').onclick=()=>{
     const created=check(await read(db.from('note_folders')
       .insert({name,parent_id:parent?.id || null,depth:(parent?.depth || 0)+1})
       .select('id,parent_id,depth,name')));
+    collapsed.delete(parent?.id);
+    $('folders').open=true;
     folders.push(created);
     folderScope=created.id;
     edit(null);
@@ -278,6 +303,7 @@ $('mode').onclick=()=>{
   const preview=$('preview');
   preview.hidden=!preview.hidden;
   $('body').hidden=!preview.hidden;
+  buildEditor();
   $('mode').textContent=preview.hidden?'预览':'编辑';
   $('format').hidden=!preview.hidden;
   releaseFiles();
@@ -310,13 +336,16 @@ const markdownFormats={
   todo:['- [ ] ','','待办事项',true],
   wiki:['[[',']]','笔记标题',false],
   table:['| 项目 | ',' |\n| --- | --- |\n| 示例 | 内容 |','说明',true],
+  h2:['## ','','二级标题',true], h3:['### ','','三级标题',true], ordered:['1. ','','列表项',true],
   heading: ['# ', '', '标题', true],
   bold: ['**', '**', '文字', false],
   list: ['- ', '', '列表项', true],
   code: ['```\n', '\n```', '代码', true]
 };
 $('format').onclick=event=>{
-  const format=markdownFormats[event.target.dataset.format];
+  const key=event.target.dataset.format;
+  if(key==='table'||key==='code')return insertBlock(key);
+  const format=markdownFormats[key];
   if (!format) return;
   const textarea=$('body');
   const [prefix,suffix,placeholder,block]=format;
@@ -334,6 +363,7 @@ $('format').onclick=event=>{
   textarea.focus();
   textarea.setSelectionRange(start+leading.length+prefix.length,start+leading.length+prefix.length+selected.length);
   textarea.dispatchEvent(new Event('input'));
+  buildEditor(textarea.selectionStart,textarea.selectionEnd);
 };
 
 function renderMarkdownPreview(text,preview) {
@@ -357,9 +387,11 @@ function renderMarkdownPreview(text,preview) {
       continue;
     }
     const heading=line.match(/^(#{1,3}) +/);
-    const bullet=line.match(/^[-*] +/);
+    const bullet=line.match(/^(?:[-*]|\d+\.) +/);
+    const listType=/^\d/.test(line)?'ol':'ul';
+    if(list && list.localName!==listType)list=null;
     if (bullet && !list) {
-      list=document.createElement('ul');
+      list=document.createElement(listType);
       preview.append(list);
     }
     if (!bullet) list=null;
@@ -420,7 +452,7 @@ $('file').onchange=()=>run(async()=>{
     if(body.length>100000)fail('Markdown 正文过长');
     edit(null);setView('detail');
     $('title').value=file.name.slice(0,-3).slice(0,160);
-    $('body').value=body;
+    $('body').value=body;buildEditor();
     changed();
     return;
   }

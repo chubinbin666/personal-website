@@ -110,29 +110,20 @@ body{--paper:#fff}
 </form>
 <div id="desk" hidden>
 <aside id="library">
-<h2>资料库</h2>
-<div id="tools">
-<button id="daily">今日笔记</button><button id="drafts">本机草稿</button>
-<button id="trash">回收站</button><button id="graph">关系图</button>
-<button id="files">附件库</button><button id="tags">标签</button>
-</div>
-<input id="calendar" type="date" aria-label="按日期打开日记">
-
 <div class="row"><h2>我的笔记</h2><button class="primary" id="add">＋ 新建</button></div>
-<details id="folders" open>
-<summary>文件夹</summary>
-<div id="folder-tree" aria-label="笔记文件夹"></div>
-<div class="row"><button id="folder-create">新建文件夹</button><button id="folder-rename" hidden>重命名</button><button id="folder-delete" hidden>删除文件夹</button></div>
-</details>
-</aside><aside id="collection">
-<p id="folder-current">全部笔记</p>
-<input type="search" id="search" placeholder="全局搜索标题、正文或标签" aria-label="搜索">
+<input type="search" id="search" placeholder="全局搜索笔记" aria-label="全局搜索">
 <div id="list"></div>
-<div class="row"><button id="reload">刷新</button><details class="menu" id="list-menu"><summary>更多</summary><button id="backup">导出</button><button id="restore">导入</button></details></div>
+<details id="folders" open>
+<summary>全部笔记</summary>
+<div id="folder-tree" aria-label="笔记文件夹"></div>
+</details>
+<div id="folder-controls"><button id="root-create" hidden>新建顶层</button><button id="folder-create">新建文件夹</button><button id="folder-rename" hidden>重命名</button><button id="folder-delete" hidden>删除文件夹</button></div>
+<button id="drafts" hidden>恢复未保存内容</button>
+<div class="row"><button id="trash">回收站</button><button id="reload">刷新</button><details class="menu" id="list-menu"><summary>更多</summary><button id="backup">导出</button><button id="restore">导入</button></details></div>
 <input hidden id="file" type="file" accept=".json,.md">
 </aside>
 <article>
-<div class="row"><button id="back">← 笔记列表</button><b id="state" role="status">新笔记</b><button id="focus">专注</button><button id="mode">预览</button></div>
+<div class="row"><button id="back">← 笔记列表</button><button id="toggle-dir" aria-expanded="true">◧ 目录</button><b id="state" role="status">新笔记</b><button id="mode">预览</button></div>
 <input id="title" maxlength="160" placeholder="笔记标题" aria-label="标题">
 <label for="folder-target">保存位置</label><select id="folder-target"></select>
 <div class="row" id="actions">
@@ -146,9 +137,10 @@ body{--paper:#fff}
 <button type="button" data-format="code">代码块</button>
 <button data-format="todo">待办</button><button data-format="table">表格</button>
 <button data-format="wiki">双链</button><button id="upload">附件</button>
-<button id="sort">段落排序</button><input id="attachment" hidden type="file">
+<button id="source" aria-pressed="false">源码</button><button id="sort">段落排序</button><input id="attachment" hidden type="file">
 </div>
 <textarea id="body" maxlength="100000" placeholder="输入 / 选择命令，使用 #标签 和 [[笔记标题]]…" aria-label="正文"></textarea>
+<div id="blocks" hidden></div><div id="slash" hidden></div>
 <details id="outline" hidden><summary>文章目录</summary><nav id="outline-list" aria-label="文章目录"></nav></details>
 <div id="preview" hidden></div>
 <div class="row"><button id="save" class="primary">保存到云端</button><details class="menu" id="note-menu"><summary>更多</summary><button id="remove">删除</button></details></div>
@@ -160,5 +152,6 @@ body{--paper:#fff}
 <script src="sdk.js"></script>
 <script src="session.js"></script>
 <script src="workspace.js"></script>
+<script src="blocks.js"></script>
 <script src="client.js"></script>
 </html>
