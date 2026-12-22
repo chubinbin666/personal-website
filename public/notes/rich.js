@@ -16,6 +16,7 @@ function paintProse(field,text){
     line.slice(prefix.length).split(/(\*\*[^*]+\*\*)/g).forEach((s,i)=>{
       if(s)row.append(i%2?node('b',s.slice(2,-2)):s);
     });
+    decorateTree(row);
     if(!row.firstChild)row.append(node('br'));
     fragment.append(row);
   }
@@ -33,6 +34,8 @@ function proseModel(field){
       return;
     }
     const bold=el.matches('b,strong') && el.textContent;
+    const mark=el.dataset.style;
+    if(mark)text+='<'+mark+'>';
     if(bold)text+='**';
     text+=el.dataset.prefix||'';
     const starts=[text.length];
@@ -44,6 +47,7 @@ function proseModel(field){
       walk(child);starts.push(text.length);
     });
     if(bold)text+='**';
+    if(mark)text+='</'+mark+'>';
     if(el.parentNode===field && el.lastChild?.nodeName==='B'){
       points.push({el,from:text.length,to:text.length,end:true});
     }

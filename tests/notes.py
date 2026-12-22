@@ -139,6 +139,22 @@ with sync_playwright() as p:
             page.tap('.document-block button:has-text("移除")')
             page.tap('#decision .primary')
             page.wait_for_selector('.document-block',state='detached')
+        page.click('#source')
+        page.fill('#body','选中文字')
+        page.click('#source')
+        page.locator('.prose').evaluate('el=>el.restore(0,2)')
+        page.click('#palette21 [data-style=mark]')
+        assert page.input_value('#body')=='<mark>选中</mark>文字'
+        page.click('#undo')
+        assert page.input_value('#body')=='选中文字'
+        page.click('#redo')
+        assert page.inner_text('.prose [data-style=mark]')=='选中'
+        page.evaluate("document.getElementById('find').click()")
+        page.fill('#choices input:first-child','文字')
+        page.fill('#choices input:nth-child(2)','内容')
+        page.click('#choices section button:last-child')
+        page.click('#close-panel')
+        assert page.input_value('#body').endswith('内容')
         page.fill('#title','第一篇')
         page.click('#source')
         page.fill('#body','# SQL\n<img src=x>\n练习')
@@ -155,6 +171,14 @@ with sync_playwright() as p:
             assert not page.is_visible('#library')
             page.click('#toggle-dir')
         page.click('[data-format=code]')
+        page.fill('.code-grid textarea','if (true) {')
+        page.press('.code-grid textarea','Enter')
+        assert page.input_value('.code-grid textarea').endswith('\n  ')
+        page.click('.block-bar button:has-text("全屏")')
+        page.wait_for_selector('.document-block.wide')
+        page.press('.code-grid textarea','Escape')
+        assert not page.locator('.document-block.wide').count()
+        assert page.inner_text('.highlight21 .keyword')=='if'
         page.fill('.code-grid textarea','const n = 1;\nreturn n;')
         assert page.inner_text('.code-grid pre')=='1\n2'
         page.locator('.prose').last.press('/')
@@ -164,8 +188,18 @@ with sync_playwright() as p:
         page.fill('.sheet td input','样例')
         page.get_by_text('＋ 列',exact=True).click()
         assert page.locator('.sheet th').count()==3
+        page.click('.sheet td input')
+        page.locator('.sheet td input').first.evaluate(r'''el=>{
+          const data=new DataTransfer();data.setData('text/plain','样例\t米饭\t鸡蛋\n次行\t面条\t青菜');
+          el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,cancelable:true,bubbles:true}));
+        }''')
+        page.click('.sheet td:nth-child(2) input')
+        page.select_option('[aria-label=表格操作]','向右合并')
+        assert page.input_value('.sheet td[colspan="2"] input')=='米饭 鸡蛋'
         assert page.inner_text('#state')=='本机草稿'
         page.click('#mode')
+        assert page.locator('#preview td[colspan="2"]').count()==1
+        assert '<!--sj:' not in page.inner_text('#preview')
         assert page.locator('#preview strong').count()==1
         assert page.locator('#preview ul li').count()==1
         assert page.locator('#preview pre code').count()==1
@@ -179,6 +213,14 @@ with sync_playwright() as p:
         page.wait_for_selector('#desk')
         assert page.input_value('#title')=='第一篇'
         assert page.input_value('.sheet td input')=='样例'
+        assert page.input_value('.sheet td[colspan="2"] input')=='米饭 鸡蛋'
+        page.click('.entry',button='right')
+        page.wait_for_selector('#choices button:has-text("复制笔记")')
+        page.click('#close-panel')
+        page.click('#batch')
+        page.click('.entry')
+        assert page.locator('.entry[data-checked=yes]').count()==1
+        page.click('#batch')
         assert page.input_value('.code-grid textarea').endswith('return n;')
         assert page.input_value('#tint')=='#112233'
         page.click('#appearance summary')
@@ -302,8 +344,17 @@ with sync_playwright() as p:
         from playwright.sync_api import expect
         import re
         expect(page.locator("#body")).to_have_value(re.compile("附件:"))
+        page.click('#source')
+        page.wait_for_selector('#blocks img')
+        page.locator('[aria-label=图片宽度]').evaluate("el=>{el.value=65;el.dispatchEvent(new Event('input'))}")
+        assert '|65]]' in page.input_value('#body')
         page.click('#mode')
         page.wait_for_selector('#preview img')
+        assert page.eval_on_selector('#preview img','el=>el.parentElement.style.width')=='65%'
+        page.click('#preview img')
+        page.dblclick('.zoom-stage img')
+        assert page.input_value('[aria-label=缩放图片]')=='200'
+        page.click('#close-panel')
         assert page.locator('#preview table tr').count()==2
         page.check('#preview input')
         assert '[x]' in page.input_value('#body')

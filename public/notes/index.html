@@ -112,10 +112,10 @@ body{--paper:#fff}
 <aside id="library">
 <div class="row"><h2>我的笔记</h2><button class="primary" id="add">＋ 新建</button></div>
 <input type="search" id="search" placeholder="全局搜索笔记" aria-label="全局搜索">
-<div id="list"></div>
+<div class="row" id="batchbar"><button id="batch">多选</button><button id="bulk-move" hidden>移动</button><button id="bulk-delete" hidden>回收</button></div><div id="list"></div>
 <details id="folders" open>
 <summary>全部笔记</summary>
-<small id="tap-hint">双击笔记打开，轻点文件夹展开</small>
+<small id="tap-hint">双击打开笔记，长按管理笔记或文件夹</small>
 <div id="folder-tree" aria-label="笔记文件夹"></div>
 </details>
 <div id="folder-controls"><button id="root-create" hidden>新建顶层</button><button id="folder-create">新建文件夹</button><button id="folder-rename" hidden>重命名</button><button id="folder-delete" hidden>删除文件夹</button></div>
@@ -129,10 +129,10 @@ body{--paper:#fff}
 <label for="folder-target">保存位置</label><select id="folder-target"></select>
 <div class="row" id="actions">
 <select id="template" aria-label="插入模板"><option value="">插入模板</option><option>会议</option><option>学习</option><option>日记</option></select>
-<button id="history-btn">历史</button><button id="links">关联</button>
+<button id="find">查找替换</button><button id="history-btn">历史</button><button id="links">关联</button>
 <button id="md">Markdown</button><button id="pdf">打印 / PDF</button></div>
 <div id="format" role="group" aria-label="正文格式">
-<button type="button" data-format="heading">标题</button>
+<button id="undo">撤销</button><button id="redo">重做</button><button type="button" data-format="heading">标题</button>
 <button type="button" data-format="bold">加粗</button>
 <button type="button" data-format="list">列表</button>
 <button data-format="ordered">编号</button>
@@ -157,5 +157,6 @@ body{--paper:#fff}
 <script src="rich.js"></script>
 <script src="blocks.js"></script>
 <script src="mobile.js"></script>
+<script src="tools.js"></script>
 <script src="client.js"></script>
 </html>

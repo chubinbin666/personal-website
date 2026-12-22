@@ -194,6 +194,10 @@ function enhance(root){
       }
       item.remove();continue;
     }
+    if(table?.rows.length && item.textContent.startsWith('<!--sj:')&&item.textContent.endsWith('-->')){
+      const meta=sheetMeta(item.textContent,table.rows[0].cells.length);
+      layoutSheet(table,meta.widths,meta.merges);item.remove();
+    }
     table=null;
     if(/^H[123]$/.test(item.tagName)){
       item.onclick=()=>{
@@ -231,6 +235,7 @@ function enhance(root){
       try{await navigator.clipboard.writeText(raw);message('已复制代码。');}catch{message('请手动选择代码复制。');}
     }));
   }
+  decorateTree(root);
   const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
   const texts=[];
   while(walker.nextNode())if(!walker.currentNode.parentElement.closest('pre'))texts.push(walker.currentNode);
@@ -240,8 +245,10 @@ function enhance(root){
     text.replaceWith(...parts.map((p,i)=>{
       if(!(i%2))return p;
       const title=p.slice(2,-2);
-      if(/^附件:[a-f0-9-]{36}$/.test(title)){
-        const holder=node('span');fetchFile(title.slice(3),holder);return holder;
+      if(/^附件:[a-f0-9-]{36}(?:\|\d{1,3})?$/.test(title)){
+        const holder=node('span');const [id,width]=title.slice(3).split('|');
+        holder.style.display='block';holder.style.width=Math.min(100,Math.max(20,Number(width||100)))+'%';
+        fetchFile(id,holder);return holder;
       }
       const link=button(title,()=>follow(title));link.className='reference';return link;
     }));
@@ -264,6 +271,8 @@ async function fetchFile(id,holder){
     if(/\.(jpe?g|webp|png|gif)$/i.test(row.name)){
       const img=node('img');img.alt=row.name;
       img.src=URL.createObjectURL(blob);urls.push(img.src);holder.prepend(img);
+      img.tabIndex=0;img.onclick=()=>zoomImage(img);
+      img.onkeydown=e=>{if(e.key==='Enter')img.click();};
     }
   }catch{holder.textContent='附件不可用';}
 }
@@ -278,7 +287,7 @@ async function upload(file){
     });
     if(token!==generation)return;
     const row=check(await read(db.from('note_files').insert({name:file.name,content}).select('id')));
-    if(token===generation)insert('[[附件:'+row.id+']]');
+    if(token===generation)insert('\n[[附件:'+row.id+']]\n');
   }catch{message('附件上传失败。');}
 }
 function initWorkspace(){

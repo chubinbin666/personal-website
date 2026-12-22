@@ -68,7 +68,8 @@ function slashKey(e){
     items.replaceChildren();index=0;
     menu.scrollTop=0;
     for(const [key,icon,name] of commands){
-      if(!(key+name+icon).toLowerCase().includes(input.value.toLowerCase()))continue;
+      const aliases={code:'daima snippet',table:'biaoge grid excel',heading:'biaoti',todo:'daiban task',list:'liebiao bullet',wiki:'link'};
+      if(!(key+name+icon+(aliases[key]||'')).toLowerCase().includes(input.value.toLowerCase()))continue;
       const b=button(name,()=>{
         resume();
         if(key==='literal')insert('/');
@@ -114,7 +115,11 @@ function splitDocument(text){
   for(let i=0;i<lines.length;){
     const start=i,match=lines[i].match(/^```([\w+-]*) *$/);
     let part;
-    if(match){
+    const file=lines[i].match(/^\[\[附件:([a-f0-9-]{36})(?:\|(\d{1,3}))?\]\]$/);
+    if(file){
+      part={type:'file',id:file[1],width:Math.min(100,Math.max(20,Number(file[2]||100)))};
+      i++;
+    }else if(match){
       let j=i+1;
       while(j<lines.length && !/^``` *$/.test(lines[j]))j++;
       if(j===lines.length)break;
@@ -125,7 +130,8 @@ function splitDocument(text){
       const rows=lines.slice(start,i).map(line=>line.slice(1,-1).split('|').map(x=>x.trim()));
       if(rows.some(r=>r.length!==rows[0].length)||rows.length*rows[0].length>1500)continue;
       const separator=rows.splice(1,1)[0];
-      part={type:'table',rows,separator};
+      const meta=lines[i]?.startsWith('<!--sj:')&&lines[i].endsWith('-->')?lines[i++]:null;
+      part={type:'table',rows,separator,meta:sheetMeta(meta,rows[0].length)};
     }else{i++;continue;}
     if(start>plain)parts.push({type:'text',raw:lines.slice(plain,start).join('\n')});
     parts.push({...part,raw:lines.slice(start,i).join('\n')});plain=i;
@@ -136,7 +142,7 @@ function splitDocument(text){
 function buildEditor(start,end=start,activate){
   hideSlash();
   const box=$('blocks'),body=$('body'),parts=splitDocument(body.value);
-  box.replaceChildren();
+  releaseFiles();box.replaceChildren();
   box.hidden=body.hidden || $('source').getAttribute('aria-pressed')==='true';
   body.classList.toggle('source-only',!box.hidden);
   if(box.hidden)return;
@@ -170,8 +176,19 @@ function buildEditor(start,end=start,activate){
       parts.splice(parts.indexOf(part),1);sync();buildEditor();
     });
     function position(){body.setSelectionRange(offset(part)+part.raw.length,offset(part)+part.raw.length);}
-    block.onfocusin=position;
-    if(part.type==='code'){
+    block.addEventListener('focusin',position);
+    if(part.type==='file'){
+      const slider=node('input'),holder=node('div');
+      slider.type='range';slider.min=20;slider.max=100;slider.value=part.width;
+      slider.setAttribute('aria-label','图片宽度');slider.hidden=true;
+      holder.style.width=slider.value+'%';
+      slider.oninput=()=>{
+        holder.style.width=slider.value+'%';
+        part.raw='[[附件:'+part.id+'|'+slider.value+']]';sync();position();
+      };
+      bar.append(node('span','附件'),slider,remove);block.append(holder);
+      fetchFile(part.id,holder).then(()=>slider.hidden=!holder.querySelector('img'));
+    }else if(part.type==='code'){
       const lang=node('select'),code=node('textarea'),gutter=node('pre'),grid=node('div');
       for(const key of new Set(['','js','ts','python','sql','html','css','json','bash',part.lang]))lang.add(new Option(key||'代码块',key));
       lang.value=part.lang;lang.setAttribute('aria-label','代码语言');
@@ -194,6 +211,7 @@ function buildEditor(start,end=start,activate){
       code.onkeydown=e=>{
         if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();code.setRangeText('  ',code.selectionStart,code.selectionEnd,'end');code.oninput();}
       };
+      codeTools(code,bar,grid,block);
       if(part===initial)code.focus();
     }else{
       const table=node('table'),wrap=node('div'),rows=part.rows;
@@ -201,6 +219,7 @@ function buildEditor(start,end=start,activate){
       function update(){
         const all=[rows[0],part.separator,...rows.slice(1)];
         part.raw=all.map(r=>'| '+r.join(' | ')+' |').join('\n');
+        part.raw+='\n<!--sj:'+JSON.stringify(part.meta)+'-->';
         sync();position();
       }
       function draw(){
@@ -214,14 +233,13 @@ function buildEditor(start,end=start,activate){
             input.oninput=()=>{row[c]=input.value.replaceAll('|','&#124;');update();};
             input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();table.rows[r+1]?.cells[c].firstChild.focus();}};
             cell.append(input);tr.append(cell);
+            if(!r){const grip=node('span');grip.className='grip';cell.append(grip);}
           });
         });
+        layoutSheet(table,part.meta.widths,part.meta.merges);
       }
-      function alter(label,action){return button(label,async()=>{if(await action()===false)return;update();draw();});}
-      bar.append(node('span','表格'),alter('＋ 行',()=>rows.push(rows[0].map(()=>''))),
-        alter('＋ 列',()=>{rows.forEach(r=>r.push(''));part.separator.push('---');}),
-        alter('减行',async()=>{if(rows.length<2||!await ask('删除最后一行？'))return false;rows.pop();}),
-        alter('减列',async()=>{if(rows[0].length<2||!await ask('删除最后一列？'))return false;rows.forEach(r=>r.pop());part.separator.pop();}),remove);
+      bar.append(remove);
+      sheetControls(table,bar,rows,part.separator,part.meta,update,draw);
       draw();
       if(part===initial)table.rows[1].cells[0].firstChild.focus();
     }

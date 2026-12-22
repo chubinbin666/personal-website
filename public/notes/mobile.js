@@ -96,7 +96,7 @@ function ask(label,initial){
     form.append(title);
     const input=node('input');
     if(initial!==undefined){
-      input.placeholder='文件夹名称';input.maxLength=80;input.value=initial;
+      input.placeholder=label==='笔记标题'?label:'文件夹名称';input.maxLength=label==='笔记标题'?160:80;input.value=initial;
       input.required=true;input.autofocus=true;
       input.oninput=()=>input.setCustomValidity('');
       form.append(input);
@@ -107,7 +107,7 @@ function ask(label,initial){
     form.onsubmit=e=>{
       e.preventDefault();
       if(initial!==undefined && !input.value.trim()){
-        input.setCustomValidity('请输入文件夹名称');input.reportValidity();return;
+        input.setCustomValidity('名称不能为空');input.reportValidity();return;
       }
       dialog.close('yes');
     };
@@ -182,6 +182,7 @@ function keepCaretInView(){
     rect=marker.getBoundingClientRect();mirror.remove();
   }
   const top=(v?.offsetTop||0)+75,bottom=(v?.offsetTop||0)+(v?.height||innerHeight)-135;
-  if(rect.bottom>bottom)window.scrollBy(0,rect.bottom-bottom+15);
-  else if(rect.top<top)window.scrollBy(0,rect.top-top-6);
+  const scroll=field.closest('.wide')||window;
+  if(rect.bottom>bottom)scroll.scrollBy(0,rect.bottom-bottom+15);
+  else if(rect.top<top)scroll.scrollBy(0,rect.top-top-6);
 }

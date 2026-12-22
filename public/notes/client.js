@@ -18,6 +18,7 @@ const discard = async () => {
 };
 function clear() {
   document.querySelector('#decision[open]')?.close();
+  bulkMode=false;chosenNotes.clear();trail=[];cursor=-1;
   resetWorkspace();
   collapsed.clear();
   user=null;
@@ -66,10 +67,12 @@ function edit(note) {
   $('body').hidden=false;
   $('format').hidden=false;
   $('mode').textContent='预览';
-  buildEditor();
+  buildEditor();rememberEdit(true);
   render();
 }
 function render() {
+  $('batch').textContent=bulkMode?'取消 · '+chosenNotes.size:'多选';
+  $('bulk-move').hidden=$('bulk-delete').hidden=!bulkMode;
   showLinks();
   renderFolders();
   updateRecovery();
@@ -102,12 +105,18 @@ function renderFolders() {
   $('folders').hidden=$('folder-controls').hidden=!!term;
   function entry(note,depth){
     const b=button('',async event=>{
+      if(bulkMode){
+        if(chosenNotes.has(note.id))chosenNotes.delete(note.id);else chosenNotes.add(note.id);
+        render();return;
+      }
       if(!acceptEntry(event,b))return;
       if(!await discard())return;
       folderScope=note.folder_id || '';
       message('');displayNote(note);
     });
+    libraryItem(b,note,false);
     b.className='entry';
+    if(bulkMode)b.dataset.checked=chosenNotes.has(note.id)?'yes':'no';
     b.style.paddingLeft=(14+depth*15)+'px';
     b.setAttribute('aria-current',String(active?.id===note.id));
     const title=node('span',note.title);
@@ -136,6 +145,9 @@ function renderFolders() {
     b.setAttribute('aria-label',folder.name);
     b.setAttribute('aria-expanded',String(!folded));
     b.setAttribute('aria-current',String(folderScope===folder.id));
+    libraryItem(b,folder,true);
+    const group=folder.id?descendants(folder.id):new Set(['']);
+    b.dataset.count=notes.filter(n=>group.has(n.folder_id||'')).length;
     tree.append(b);
     if(folded)return;
     const count=tree.childElementCount;
@@ -303,7 +315,7 @@ $('back').onclick=async()=>{
   hideSlash();closeExtras();
 };
 $('reload').onclick=async()=>{if(await discard())run(load)};
-$('folder-target').onchange=$('title').oninput=$('body').oninput=()=>{dirty=true;$('state').textContent='未保存';$('state').dataset.dirty='true';message('');scheduleSave()};
+$('folder-target').onchange=$('title').oninput=$('body').oninput=()=>{rememberEdit();dirty=true;$('state').textContent='未保存';$('state').dataset.dirty='true';message('');scheduleSave()};
 window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}};
 $('mode').onclick=()=>{
   closeExtras();
@@ -322,7 +334,7 @@ $('mode').onclick=()=>{
   if (!preview.hidden) {
     preview.dataset.title=$('title').value;
     renderMarkdownPreview($('body').value,preview);
-    enhance(preview);
+    enhance(preview);resumeReading();
     for (const heading of preview.querySelectorAll('h1,h2,h3')) {
       const link=document.createElement('button');
       link.type='button';
@@ -474,6 +486,7 @@ $('file').onchange=()=>run(async()=>{
   message('导入完成。');
 });
 initMobile();
+initTools();
 initWorkspace();
 clear();
 run(async()=>{
