@@ -157,6 +157,8 @@ with sync_playwright() as p:
             page.click('#back')
             assert page.input_value('#search')=='sql'
             page.click('#list button')
+            assert page.is_visible('#preview')
+            page.click('#preview div')
         page.click('#source')
         page.fill('#body','更新')
         page.click('#save')
@@ -227,6 +229,7 @@ with sync_playwright() as p:
         page.click('#trash')
         page.click('#choices button')
         page.get_by_text('已恢复。').wait_for()
+        if width==320: page.click('#extras')
         page.click('#history-btn')
         page.click('#choices summary')
         page.click('#choices button')
@@ -252,9 +255,10 @@ with sync_playwright() as p:
         page.get_by_text('已保存到云端。').wait_for()
         page.click('#preview .reference')
         assert page.inner_text('#links')=='反链 1'
+        if width==320: page.click('#extras')
         page.click('#links')
         page.click('#choices button')
-        page.click('#mode')
+        if width!=320: page.click('#mode')
         page.evaluate('window.scrollTo(0,0)')
         import os
         if os.getenv('NOTES_SCREENSHOTS'):

@@ -52,7 +52,7 @@ body>*:not(main),main>*:not(#desk),#desk aside,#desk article>*:not(#preview),#pr
 #desk #format{gap:4px}
 #desk #format button{font-size:13px;padding:5px 7px;min-height:36px}
 #desk #state{font-size:12px;padding:4px 5px}
-#desk article:has(#body[hidden]) :is(#template,#folder-target,label[for=folder-target]){display:none}
+#desk article:has(#body[hidden]) :is(#folder-target,label[for=folder-target]){display:none}
 #desk #back{font-size:13px}
 }
 @media(min-width:721px){
@@ -108,3 +108,42 @@ main.wrap{width:min(1540px,96%)}
 #desk #blocks .prose:placeholder-shown:not(:focus)::placeholder{color:transparent}
 #desk #blocks .prose:focus{background:#7399c509}
 #desk #blocks .prose:placeholder-shown:hover::placeholder{color:#8894a5}
+#extras{display:none}
+@media screen and (max-width:720px){
+  header .wrap{height:48px}
+  main.wrap{padding:8px 0;width:95%}
+  #msg:empty{display:none}
+  #msg{font-size:13px;margin:4px 0}
+  #desk #library{padding:16px 15px 90px;min-height:78dvh}
+  #desk #library h2{display:block;font-size:22px}
+  #desk #folder-tree button{min-height:43px}
+  #desk #add{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));right:18px;z-index:3;padding:13px 20px;box-shadow:0 5px 20px #17449038}
+  body:has(#appearance[open]) #desk #add{visibility:hidden}
+  #desk article{position:relative;padding:0 14px calc(90px + env(safe-area-inset-bottom));min-height:82dvh}
+  #desk #note-head{position:sticky;top:0;z-index:3;background:var(--paper);padding:3px 0;border-bottom:1px solid #899bb328}
+  #desk #note-head button{min-height:42px;font-size:15px;color:#275fc2}
+  .night #desk #note-head button{color:#b6d4ff}
+  #desk #state{margin-right:auto;background:transparent;color:inherit;max-width:38%;font-size:11px}
+  #desk #extras{display:block;min-width:40px}
+  #desk #actions{display:none}
+  #desk #actions.expanded{display:grid;grid-template-columns:1fr;position:fixed;right:20px;top:50px;width:184px;z-index:5;max-height:65dvh;overflow:auto;background:var(--paper);border:1px solid #8796ac44;box-shadow:0 8px 28px #10294524;border-radius:14px;padding:8px}
+  #desk #actions.expanded :is(button,#template){display:block;width:100%;text-align:left;font-size:15px;padding:10px}
+  #desk #title{font-size:22px;font-weight:650;border:0;padding:9px 0;margin:6px 0;background:transparent}
+  #desk #folder-target{font-size:16px;max-width:74%}
+  #desk #format{position:fixed;bottom:var(--keyboard,0px);left:0;right:0;z-index:4;display:flex;flex-wrap:nowrap;overflow-x:auto;background:var(--paper);padding:6px 10px calc(6px + env(safe-area-inset-bottom));border-top:1px solid #8796ac44;box-shadow:0 -4px 18px #162c4910;margin:0}
+  #desk #format button{flex:none;min-height:40px;font-size:14px;padding:6px 11px}
+  #desk :is(input,textarea){scroll-margin-block:60px 84px}
+  #desk #body{padding:10px 0;border:none;outline:none;resize:none}
+  #desk #preview{min-height:50dvh}
+  #desk #preview h1{font-size:1.35em}
+  #desk #preview h2{font-size:1.16em}
+  #desk #outline{margin:0 0 8px}
+}
+@media screen and (max-width:720px){
+  #library>.row:has(#list-menu){justify-content:flex-start;gap:0;padding-right:84px}
+  #desk #library :is(#trash,#reload,#list-menu summary){padding:8px 6px;font-size:14px}
+  #desk #library #list-menu[open]{flex-basis:100%}
+  #desk #actions.expanded #template{font-size:16px}
+  #desk #format{overscroll-behavior-x:contain}
+  #desk #blocks .code-grid textarea,#desk .sheet input{font-size:16px}
+}

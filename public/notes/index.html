@@ -123,7 +123,7 @@ body{--paper:#fff}
 <input hidden id="file" type="file" accept=".json,.md">
 </aside>
 <article>
-<div class="row"><button id="back">← 笔记列表</button><button id="toggle-dir" aria-expanded="true">◧ 目录</button><b id="state" role="status">新笔记</b><button id="mode">预览</button></div>
+<div class="row" id="note-head"><button id="back">‹ 目录</button><button id="toggle-dir" aria-expanded="true">◧ 目录</button><b id="state" role="status">新笔记</b><button id="mode">预览</button><button id="extras" aria-label="笔记选项" aria-expanded="false" aria-controls="actions">•••</button></div>
 <input id="title" maxlength="160" placeholder="笔记标题" aria-label="标题">
 <label for="folder-target">保存位置</label><select id="folder-target"></select>
 <div class="row" id="actions">
@@ -153,5 +153,6 @@ body{--paper:#fff}
 <script src="session.js"></script>
 <script src="workspace.js"></script>
 <script src="blocks.js"></script>
+<script src="mobile.js"></script>
 <script src="client.js"></script>
 </html>

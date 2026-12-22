@@ -43,6 +43,7 @@ function setView(view) {
   if (mobileLayout.matches) window.scrollTo(0,view==='detail'?0:listScroll);
 }
 function edit(note) {
+  closeExtras();
   switchDraft();
   $('source').setAttribute('aria-pressed','false');
   $('source').textContent='源码';
@@ -102,7 +103,7 @@ function renderFolders() {
     const b=button('',()=>{
       if(!discard())return;
       folderScope=note.folder_id || '';
-      message('');edit(note);setView('detail');
+      message('');displayNote(note);
     });
     b.className='entry';
     b.style.paddingLeft=(14+depth*15)+'px';
@@ -300,6 +301,7 @@ $('reload').onclick=()=>{if(discard())run(load)};
 $('folder-target').onchange=$('title').oninput=$('body').oninput=()=>{dirty=true;$('state').textContent='未保存';$('state').dataset.dirty='true';message('');scheduleSave()};
 window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}};
 $('mode').onclick=()=>{
+  closeExtras();
   const preview=$('preview');
   preview.hidden=!preview.hidden;
   $('body').hidden=!preview.hidden;
@@ -377,7 +379,7 @@ function renderMarkdownPreview(text,preview) {
       else {
         const pre=document.createElement('pre');
         code=document.createElement('code');
-        pre.append(code);
+        pre.dataset.line=index;pre.append(code);
         preview.append(pre);
       }
       continue;
@@ -396,7 +398,7 @@ function renderMarkdownPreview(text,preview) {
     }
     if (!bullet) list=null;
     const node=document.createElement(heading?'h'+heading[1].length:bullet?'li':'div');
-    if(bullet)node.dataset.line=index;
+    node.dataset.line=index;
     const parts=line.slice((heading || bullet)?.[0].length || 0).split(/(\*\*[^*]+\*\*)/);
     for (let i=0;i<parts.length;i++) {
       if (i%2) {
@@ -465,6 +467,7 @@ $('file').onchange=()=>run(async()=>{
   try{await load()}catch{fail('导入已完成，请刷新查看，不要重复导入。')}
   message('导入完成。');
 });
+initMobile();
 initWorkspace();
 clear();
 run(async()=>{

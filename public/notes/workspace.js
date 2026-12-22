@@ -78,7 +78,7 @@ function panel(title){
 }
 function openNote(note){
   if(!discard())return;
-  closePanel();edit(note);setView('detail');
+  closePanel();displayNote(note);
 }
 function insert(text){
   const box=$('body');
@@ -187,7 +187,7 @@ function enhance(root){
   for(const item of [...root.children]){
     if(item.tagName==='DIV' && /^\|.*\|$/.test(item.textContent)){
       const cells=item.textContent.slice(1,-1).split('|');
-      if(!table){table=node('table');item.before(table);}
+      if(!table){table=node('table');table.dataset.line=item.dataset.line;item.before(table);}
       if(!cells.every(c=>/^\s*:?-+:?\s*$/.test(c))){
         const row=node('tr'),type=table.rows.length?'td':'th';
         cells.forEach(c=>row.append(node(type,c.trim())));table.append(row);

@@ -141,6 +141,7 @@ function buildEditor(start,end=start,activate){
     field.className='prose';field.rows=1;field.placeholder='继续输入，或按 /';
     let part=parts[index]?.type==='text'?parts[index]:null;
     field.value=part?.raw||'';
+    if(part)field.dataset.start=offset(part);
     function size(){field.style.height='auto';field.style.height=field.scrollHeight+3+'px';}
     function select(){
       const base=part?offset(part):index===0?0:body.value.length;
@@ -162,6 +163,7 @@ function buildEditor(start,end=start,activate){
   parts.forEach((part,i)=>{
     if(part.type==='text'){addSpace(i);return;}
     const block=node('section'),bar=node('div');
+    block.dataset.start=offset(part);
     block.className='document-block';bar.className='block-bar';
     box.append(block);block.append(bar);
     const remove=button('移除',()=>{
