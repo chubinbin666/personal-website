@@ -32,6 +32,16 @@ assert.equal((await worker.fetch(request(),env)).status,401);
 assert.equal((await onRequest({request:request(),env})).status,401);
 assert.equal((await worker.fetch(new Request('http://localhost/notes/'),
   {ASSETS:{fetch:()=>42}})),42);
+const originalFetch = globalThis.fetch;
+try {
+  globalThis.fetch = function (url, options) {
+    assert.equal(this, globalThis);
+    return auth(url, options);
+  };
+  assert.equal((await serveGuide(request('owner'),env)).status,200);
+} finally {
+  globalThis.fetch = originalFetch;
+}
 console.log('Server authorization OK');
 if (process.argv.includes('--fixture')) {
   const server=createServer(async (req,res)=>{

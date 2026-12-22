@@ -9,7 +9,7 @@ const headers = {
   'X-Content-Type-Options': 'nosniff'
 };
 
-export async function serveGuide(request, env, send = fetch) {
+export async function serveGuide(request, env, send = (url, options) => globalThis.fetch(url, options)) {
   const deny = (status, code) => code
     ? Response.json({code}, {status, headers})
     : new Response(null, {status, headers});
@@ -24,11 +24,17 @@ export async function serveGuide(request, env, send = fetch) {
       headers: {authorization, apikey}, redirect: 'error',
       signal: controller.signal
     });
-    if (!result.ok) return result.status === 401 || result.status === 403 ? deny(401) : deny(503, "auth_unavailable");
+    if (!result.ok) {
+      if (result.status === 401 || result.status === 403) return deny(401);
+      console.warn('Guide authentication upstream status', result.status);
+      return deny(503, "auth_unavailable");
+    }
     const user = await result.json();
     if (!user.id || user.id !== env.GUIDE_OWNER_ID || user.is_anonymous) return deny(403);
     return Response.json({html}, {headers});
-  } catch {
+  } catch (error) {
+    console.warn('Guide authentication request failed',
+      error?.name === 'AbortError' ? 'timeout' : error instanceof TypeError ? 'type_error' : 'unexpected_error');
     return deny(503, "auth_unavailable");
   } finally {
     clearTimeout(timer);
