@@ -31,7 +31,28 @@ aside,article{background:white;border-radius:18px;min-width:0;padding:20px}
 #preview pre{padding:12px;border-radius:8px;background:#f3f7fd;white-space:pre-wrap}
 #preview code{font-family:ui-monospace,monospace}
 #preview{white-space:pre-wrap;overflow-wrap:anywhere;min-height:35vh}
-@media(max-width:720px){#desk{display:block}#list{max-height:25vh}article{margin-top:12px}aside,article{padding:14px}}
+#list button b,.summary{display:block}
+.summary{color:#485870;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list time{color:#485870;margin-top:3px}
+#state{font-size:13px;background:#eef3fa;color:#304565;border-radius:10px;padding:6px 10px}
+#state[data-dirty=true]{background:#fff0d7;color:#744414}
+details summary{cursor:pointer;padding:8px;color:#214783}
+.menu[open]{background:#f1f6fc;border-radius:10px}
+#outline{border:1px solid #d5e0ed;border-radius:10px;margin:10px 0}
+#outline-list{display:block;width:100%;padding:4px;margin:0}
+#preview strong{display:inline;letter-spacing:normal;font-size:inherit}
+#outline-list button{text-align:left;display:block;width:100%;overflow-wrap:anywhere}
+#outline-list button[data-level="2"]{padding-left:24px}
+#outline-list button[data-level="3"]{padding-left:36px}
+#back{display:none}
+@media(max-width:720px){
+  #desk{display:block}
+  #desk:not([data-view=detail]) article,#desk[data-view=detail] aside{display:none}
+  #list{max-height:none}
+  #back{display:inline-block}
+  aside,article{padding:14px}
+  article textarea,article #preview{min-height:48vh}
+}
 </style>
 <header><div class="wrap"><a href="../">← CBB Home</a><b>个人笔记</b><button id="logout" style="margin-left:auto" hidden>退出</button></div></header>
 <main class="wrap">
@@ -50,11 +71,11 @@ aside,article{background:white;border-radius:18px;min-width:0;padding:20px}
 <div class="row"><h2>我的笔记</h2><button class="primary" id="add">＋ 新建</button></div>
 <input type="search" id="search" placeholder="搜索标题或正文" aria-label="搜索">
 <div id="list"></div>
-<div class="row"><button id="reload">刷新</button><button id="backup">导出</button><button id="restore">导入</button></div>
+<div class="row"><button id="reload">刷新</button><details class="menu" id="list-menu"><summary>更多</summary><button id="backup">导出</button><button id="restore">导入</button></details></div>
 <input hidden id="file" type="file" accept=".json">
 </aside>
 <article>
-<div class="row"><b id="state">新笔记</b><button id="mode">预览</button></div>
+<div class="row"><button id="back">← 笔记列表</button><b id="state" role="status">新笔记</b><button id="mode">预览</button></div>
 <input id="title" maxlength="160" placeholder="笔记标题" aria-label="标题">
 <div id="format" role="group" aria-label="正文格式">
 <button type="button" data-format="heading">标题</button>
@@ -63,8 +84,9 @@ aside,article{background:white;border-radius:18px;min-width:0;padding:20px}
 <button type="button" data-format="code">代码块</button>
 </div>
 <textarea id="body" maxlength="100000" placeholder="写下思绪，可用上方按钮添加格式…" aria-label="正文"></textarea>
+<details id="outline" hidden><summary>文章目录</summary><nav id="outline-list" aria-label="文章目录"></nav></details>
 <div id="preview" hidden></div>
-<div class="row"><button id="remove">删除</button><button id="save" class="primary">保存到云端</button></div>
+<div class="row"><button id="save" class="primary">保存到云端</button><details class="menu" id="note-menu"><summary>更多</summary><button id="remove">删除</button></details></div>
 </article>
 </div>
 </main>

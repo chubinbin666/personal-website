@@ -60,6 +60,7 @@ with sync_playwright() as p:
                 page.click('#logout')
         page.wait_for_selector('#desk')
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        page.click("#add")
         page.fill('#title','第一篇')
         page.fill('#body','# SQL\n<img src=x>\n')
         page.locator('#body').evaluate('(el)=>el.setSelectionRange(el.value.length,el.value.length)')
@@ -74,6 +75,9 @@ with sync_playwright() as p:
         assert page.locator('#preview ul li').count()==1
         assert page.locator('#preview pre code').count()==1
         assert page.inner_text('#preview h1')=='SQL' and not page.locator('#preview img').count()
+        page.click('#outline summary')
+        page.get_by_role('button',name='SQL',exact=True).click()
+        assert page.locator('#preview h1').evaluate('(el)=>el===document.activeElement')
         page.keyboard.press('Control+s')
         page.get_by_text('已保存到云端。').wait_for()
         page.reload()
@@ -83,6 +87,11 @@ with sync_playwright() as p:
         assert '没有匹配' in page.inner_text('#list')
         page.fill('#search','sql')
         page.click('#list button')
+        if width==320:
+            assert not page.is_visible('#search')
+            page.click('#back')
+            assert page.input_value('#search')=='sql'
+            page.click('#list button')
         page.fill('#body','更新')
         page.click('#save')
         page.get_by_text('已保存到云端。').wait_for()
@@ -91,11 +100,16 @@ with sync_playwright() as p:
         page.click('#save')
         page.get_by_text('记录已变更',exact=False).wait_for()
         assert page.input_value('#body')=='冲突'
+        if width==320: page.click('#back')
         page.click('#reload')
         with page.expect_download() as download:
+            page.click('#list-menu summary')
             page.click('#backup')
         data=download.value.path().read_bytes()
         assert json.loads(data)==[dict(title='第一篇',body='更新')]
+        page.fill('#search','')
+        if width==320: page.click('#list button')
+        page.click('#note-menu summary')
         page.click('#remove')
         page.get_by_text('已删除。').wait_for()
         page.set_input_files('#file',dict(name='test.json',mimeType='application/json',buffer=data))
