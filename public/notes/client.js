@@ -11,6 +11,7 @@ window.addEventListener("pageshow", e => { if(e.persisted) location.reload(); })
 const discard = () => !dirty || confirm('放弃尚未保存的修改？');
 function clear() {
   user=null;
+  notesAppearance(null);
   notes=[];
   $('list').replaceChildren();
   $('search').value='';
@@ -95,6 +96,7 @@ function renderFolderPicker(id) {
 }
 function renderFolders() {
   const tree=$('folder-tree');
+  notesAppearance(user,folders.find(f=>f.id===folderScope));
   const selected=folders.find(folder=>folder.id===folderScope);
   tree.replaceChildren();
   for (const folder of [{id:'all',name:'全部笔记'},{id:'',name:'未分类'},...orderedFolders()]) {

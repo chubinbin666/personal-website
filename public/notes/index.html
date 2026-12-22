@@ -70,9 +70,13 @@ body{--paper:#fff}
 #palette small{display:block;text-align:center;margin:0}
 @media(max-width:480px){header .wrap{gap:3px;font-size:14px}#logout{padding:8px}header b{display:none}}
 </style>
-<header><div class="wrap"><a href="../">← CBB Home</a><b>个人笔记</b><details id="appearance">
+<link rel="stylesheet" href="appearance.css">
+<canvas id="wall" aria-hidden="true"></canvas>
+<header><div class="wrap"><a href="../">← CBB Home</a><b>个人笔记</b><details id="appearance" hidden>
 <summary>外观</summary>
 <section id="palette" aria-label="笔记背景">
+<label id="scope" hidden><input type="checkbox" id="own">独立主题 · <span id="scope-name"></span></label>
+<label><input type="checkbox" id="night">夜间模式</label>
 <section class="row">
 <button style="--swatch:#f7f9f8">默认</button>
 <button style="--swatch:#d6eae1">松青</button>
@@ -80,7 +84,17 @@ body{--paper:#fff}
 <button style="--swatch:#dbe7fa">晴蓝</button>
 </section>
 <input id="tint" type="color" aria-label="自定义背景色" value="#f7f9f8">
-<small id="theme-info">自定义颜色 · 仅此浏览器</small>
+<label>正文字体<select id="face"><option value="system-ui">系统默认</option><option value="serif">宋体</option><option value="monospace">等宽</option></select></label>
+<label>字号 <input id="size" type="range" min="14" max="28"><output></output></label>
+<label>行距 <input id="leading" type="range" min="1.3" max="2.5" step=".1"><output></output></label>
+<hr>
+背景图片 · 所有文件夹共用
+<input id="photo" aria-label="背景图片" type="file" accept="image/jpeg,image/png,image/webp">
+<label>透明度 <input id="fade" type="range" min="0" max="100"><output></output></label>
+<label>模糊 <input id="blur" type="range" min="0" max="20"><output></output></label>
+<button id="erase">移除图片</button><button id="reset-style">重置样式</button>
+<small id="theme-info" role="status">仅保存在此浏览器</small>
+<button id="finish-style">完成</button>
 </section></details><button id="logout" hidden>退出</button></div></header>
 <main class="wrap">
 <p id="msg" role="status"></p>
