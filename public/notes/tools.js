@@ -20,10 +20,10 @@ function stepEdit(delta){
     buildEditor();changed();
   }finally{replaying=false;}
 }
-const inks=['red', 'orange', 'amber', 'green', 'teal', 'blue', 'purple', 'pink', 'gray'],highlights=['rose', 'peach', 'mark', 'mint', 'aqua', 'sky', 'lavender', 'blush', 'silver'];
+const inks=['black', 'gray', 'red', 'orange', 'green', 'teal', 'blue', 'purple', 'pink'],highlights=['rose', 'peach', 'mark', 'mint', 'aqua', 'sky', 'lavender', 'blush', 'silver'];
 function decorated(parent,value,depth=0){
   if(depth>10){parent.append(value);return;}
-  const re=/<(i|u|s|red|orange|amber|green|teal|blue|purple|pink|gray|rose|peach|mark|mint|aqua|sky|lavender|blush|silver)>([^\n]+?)<\/\1>/g;
+  const re=/<(i|u|s|black|red|orange|amber|green|teal|blue|purple|pink|gray|rose|peach|mark|mint|aqua|sky|lavender|blush|silver)>([^\n]+?)<\/\1>/g;
   let last=0;
   for(const m of value.matchAll(re)){
     if(m.index>last)parent.append(value.slice(last,m.index));
@@ -42,23 +42,32 @@ function showPalette(){
   const bar=$('palette21'),s=getSelection();
   if(!s.rangeCount||s.isCollapsed){bar.hidden=true;return;}
   const range=s.getRangeAt(0);
-  const rowOf=n=>(n.nodeType===1?n:n.parentElement)?.closest('.prose > [data-prefix]');
-  const row=rowOf(range.startContainer);
-  if(!row||row!==rowOf(range.endContainer)){bar.hidden=true;return;}
-  const before=document.createRange();before.selectNodeContents(row);
-  before.setEnd(range.startContainer,range.startOffset);
-  const start=before.toString().length,end=start+range.toString().length;
-  if(start===end){bar.hidden=true;return;}
-  selectedRun={row,start,end};
+  const field=(range.commonAncestorContainer.nodeType===1?range.commonAncestorContainer:range.commonAncestorContainer.parentElement)?.closest('.prose');
+  if(!field||!range.toString()){bar.hidden=true;return;}
+  selectedRun={field,range:range.cloneRange(),reverse:s.anchorNode===range.endContainer&&s.anchorOffset===range.endOffset};
   const r=range.getBoundingClientRect(),v=window.visualViewport;
+  if(r.bottom<(v?.offsetTop||0)||r.top>(v?.offsetTop||0)+(v?.height||innerHeight)){bar.hidden=true;return;}
+  for(const b of bar.querySelectorAll('button[data-style]')){
+    const key=b.dataset.style;
+    const start=range.startContainer;
+    const parent=(start.nodeType===1?start:start.parentElement)?.closest(key==='b'?'b':'[data-style='+key+']');
+    b.setAttribute('aria-pressed',String(!!parent?.contains(range.endContainer)));
+  }
   bar.hidden=false;
   bar.style.left=Math.max(4,Math.min(innerWidth-bar.offsetWidth-4,r.left))+'px';
   const top=Math.max((v?.offsetTop||0)+5,$('format').getBoundingClientRect().bottom+3),bottom=(v?.offsetTop||0)+(v?.height||innerHeight)-5;
   bar.style.top=Math.max(Math.min(top,bottom-bar.offsetHeight),Math.min(bottom-bar.offsetHeight,r.top-bar.offsetHeight-6>top?r.top-bar.offsetHeight-6:r.bottom+6))+'px';
 }
-function applyMark(key){
-  if(!selectedRun?.row.isConnected)return;
-  const {row,start,end}=selectedRun,field=row.parentElement;
+// Offsets are local to each visible row. Prefixes and blank rows stay intact.
+function rowRuns(row,range){
+  function offset(container,index,fallback){
+    if(!row.contains(container))return fallback;
+    const before=document.createRange();
+    before.selectNodeContents(row);before.setEnd(container,index);
+    return before.toString().length;
+  }
+  const start=offset(range.startContainer,range.startOffset,0);
+  const end=offset(range.endContainer,range.endOffset,row.textContent.length);
   const runs=[],walker=document.createTreeWalker(row,NodeFilter.SHOW_TEXT);
   let n,pos=0;
   while((n=walker.nextNode())){
@@ -74,8 +83,9 @@ function applyMark(key){
       pos=cut;
     }
   }
-  const family=highlights.includes(key)||key==='clearMark'?highlights:inks.includes(key)||key==='clearInk'?inks:[key];
-  const clear=key.startsWith('clear')||runs.filter(r=>r.selected).every(r=>r.styles.includes(key));
+  return runs;
+}
+function formatRow(row,runs,family,key,clear){
   const fragment=document.createDocumentFragment();
   let first,last,prev;
   for(const run of runs){
@@ -96,17 +106,41 @@ function applyMark(key){
     }
     fragment.append(el);
   }
-  if(!first)return;
-  const previous=[...row.childNodes];
-  row.replaceChildren(fragment);
+  return {row,first,last,fragment,previous:[...row.childNodes]};
+}
+function applyMark(key){
+  if(!selectedRun?.field.isConnected||composing)return;
+  const {field,range,reverse}=selectedRun;
+  const rows=[];
+  for(const row of field.children){
+    if(!range.intersectsNode(row))continue;
+    const runs=rowRuns(row,range);
+    if(runs.some(r=>r.selected))rows.push({row,runs});
+  }
+  if(!rows.length)return;
+  const family=highlights.includes(key)||key==='clearMark'?highlights:
+    inks.includes(key)||key==='clearInk'?[...inks,'amber']:[key];
+  const clear=key.startsWith('clear')||rows.every(({runs})=>runs.every(r=>!r.selected||r.styles.includes(key)));
+  const edits=rows.map(({row,runs})=>formatRow(row,runs,family,key,clear));
+  const x=scrollX,y=scrollY;
+  for(const {row,fragment} of edits)row.replaceChildren(fragment);
   const body=$('body');
   if(body.value.length+proseModel(field).text.length-field.rawLength()>body.maxLength){
-    row.replaceChildren(...previous);return message('正文长度超限。');
+    for(const {row,previous} of edits)row.replaceChildren(...previous);
+    return message('正文长度超限。');
   }
-  field.focus({preventScroll:true});
-  getSelection().setBaseAndExtent(first,0,last,last.length);
-  field.dispatchEvent(new Event('input',{bubbles:true}));
+  const first=edits[0].first,last=edits.at(-1).last;
+  const selection=getSelection();
+  if(reverse)selection.setBaseAndExtent(last,last.length,first,0);
+  else selection.setBaseAndExtent(first,0,last,last.length);
+  // Save without refocusing the editor or starting keyboard caret tracking.
+  field.syncFormat();
   showPalette();
+  function restore(){
+    if(field.isConnected&&!selection.isCollapsed&&selection.anchorNode===(reverse?last:first)&&
+      selection.focusNode===(reverse?first:last)&&scrollY!==y)window.scrollTo(x,y);
+  }
+  restore();requestAnimationFrame(()=>{restore();requestAnimationFrame(restore);});
 }
 function searchBody(){
   const box=panel('查找与替换'),query=node('input'),replace=node('input'),results=node('section');
@@ -117,7 +151,7 @@ function searchBody(){
     const raw=$('body').value,term=query.value;
     const matches=[];
     // Keep file identifiers, layout metadata and style delimiters intact.
-    const guard=/\[\[附件:[^\]]+\]\]|<!--sj:[^\n]*?-->|<\/?(?:red|orange|amber|green|teal|blue|purple|pink|gray|rose|peach|mark|mint|aqua|sky|lavender|blush|silver|i|s|u)>/g;
+    const guard=/\[\[附件:[^\]]+\]\]|<!--sj:[^\n]*?-->|<\/?(?:black|red|orange|amber|green|teal|blue|purple|pink|gray|rose|peach|mark|mint|aqua|sky|lavender|blush|silver|i|s|u)>/g;
     const spans=[...raw.matchAll(guard)];
     for(let i=raw.indexOf(term);i>=0;i=raw.indexOf(term,i+term.length)){
       if(!spans.some(m=>i<m.index+m[0].length && i+term.length>m.index))matches.push(i);
@@ -152,7 +186,7 @@ function initTools(){
     const bg=keys===highlights,line=node('div');
     line.append(button(bg?'取消高亮':'默认字色',()=>applyMark(bg?'clearMark':'clearInk')));
     keys.forEach((key,i)=>{
-      const label=(bg?'高亮':'字色')+'红橙黄绿青蓝紫粉灰'[i];
+      const label=(bg?'高亮':'字色')+(bg?'红橙黄绿青蓝紫粉灰':'黑灰红橙绿青蓝紫粉')[i];
       const b=button(bg?'':'A',()=>applyMark(key));
       b.dataset.style=key;b.title=label;b.setAttribute('aria-label',label);line.append(b);
     });
@@ -160,7 +194,11 @@ function initTools(){
   }
   bar.onpointerdown=e=>e.preventDefault();
   document.addEventListener('selectionchange',showPalette);
-  window.addEventListener('scroll',()=>bar.hidden=true,{passive:true});
+  let scrollTimer;
+  window.addEventListener('scroll',()=>{
+    bar.hidden=true;clearTimeout(scrollTimer);
+    if(!getSelection().isCollapsed)scrollTimer=setTimeout(showPalette,130);
+  },{passive:true});
   document.addEventListener('pointerdown',e=>{if(!bar.contains(e.target))bar.hidden=true;});
   $('undo').onclick=()=>stepEdit(-1);$('redo').onclick=()=>stepEdit(1);
   $('find').onclick=searchBody;

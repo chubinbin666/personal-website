@@ -182,6 +182,30 @@ with sync_playwright() as p:
         page.wait_for_timeout(180)
         assert page.evaluate('scrollY>600'),page.evaluate('scrollY')
         assert page.evaluate('document.querySelector("#note-head").getBoundingClientRect().top>=-1')
+        page.click('#source')
+        prefix='内容\n'*90
+        page.fill('#body',prefix+'## 小标题\n\n- 第一项\n- 第二项')
+        page.click('#source')
+        page.evaluate("scrollTo(0,document.body.scrollHeight)")
+        page.wait_for_timeout(180)
+        y=page.evaluate('scrollY')
+        page.locator('.prose').evaluate("""el=>{
+          const rows=el.children;
+          getSelection().setBaseAndExtent(rows[93].firstChild,2,rows[90].firstChild,1);
+        }""")
+        for key in ('black','mark','red'):
+            (page.tap if width==320 else page.click)('#palette21 [data-style='+key+']')
+        assert page.locator('.prose [data-style=red]').count()==3
+        assert page.locator('.prose [data-style=mark]').count()==3
+        page.get_by_text('取消高亮',exact=True).click()
+        page.wait_for_timeout(180)
+        assert abs(y-page.evaluate('scrollY'))<3
+        assert not page.locator('.prose [data-style=mark]').count()
+        assert page.locator('.prose [data-style=red]').count()==3
+        page.get_by_text('默认字色',exact=True).click()
+        page.wait_for_timeout(180)
+        assert abs(y-page.evaluate('scrollY'))<3
+        assert page.input_value('#body')==prefix+'## 小标题\n\n- 第一项\n- 第二项'
         page.fill('#title','第一篇')
         page.click('#source')
         page.fill('#body','# SQL\n<img src=x>\n练习')

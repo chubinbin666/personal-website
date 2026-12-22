@@ -189,9 +189,9 @@ main.wrap{width:min(1540px,96%)}
 [data-style=u]{text-decoration:underline}
 [data-style=s]{text-decoration:line-through}
 
-[data-style=red]{color:#da4848}
-[data-style=blue]{color:#3577de}
-[data-style=green]{color:#15946d}
+[data-style=red]{color:#ed0000}
+[data-style=blue]{color:#003cff}
+[data-style=green]{color:#008500}
 #folder-tree button[data-count]::after{content:attr(data-count);float:right;opacity:.65;font-size:13px}
 #desk .entry[data-checked=no]:before{content:'□'}
 #desk .entry[data-checked=yes]:before{content:'☑';color:#245ee8}
@@ -233,15 +233,15 @@ main.wrap{width:min(1540px,96%)}
  #desk #extras{min-width:30px}
  #desk #format{top:49px}
 }
-[data-style=red]{color:#c93636}
-[data-style=orange]{color:#c05415}
+[data-style=red]{color:#ed0000}
+[data-style=orange]{color:#f56a00}
 [data-style=amber]{color:#987000}
-[data-style=green]{color:#198348}
-[data-style=teal]{color:#087e84}
-[data-style=blue]{color:#245fd0}
-[data-style=purple]{color:#8342b8}
-[data-style=pink]{color:#be397a}
-[data-style=gray]{color:#616b7c}
+[data-style=green]{color:#008500}
+[data-style=teal]{color:#009ba8}
+[data-style=blue]{color:#003cff}
+[data-style=purple]{color:#7700dc}
+[data-style=pink]{color:#e00080}
+[data-style=gray]{color:#727272}
 [data-style=rose]{background:#ffcaca}
 [data-style=peach]{background:#ffdbb1}
 [data-style=mark]{background:#ffed98}
@@ -263,3 +263,9 @@ main.wrap{width:min(1540px,96%)}
 .night :is(.prose,#preview) :is([data-style=mark],[data-style=rose],[data-style=peach],[data-style=mint],[data-style=aqua],[data-style=sky],[data-style=lavender],[data-style=blush],[data-style=silver]){color:#243144;filter:none}
 header:has(#appearance[open]){position:relative;z-index:40}
 #desk #note-head{z-index:3}
+
+[data-style=black]{color:#000}
+#palette21>div:nth-child(3) button[data-style]{position:relative;background:transparent;font-size:0}
+#palette21>div:nth-child(3) button[data-style]::before{content:'';position:absolute;inset:50% auto auto 50%;width:18px;height:18px;border-radius:50%;transform:translate(-50%,-50%);background:currentColor;box-shadow:0 0 0 1px #8796ac60}
+.night :is(.prose,#preview) [data-style=black]{color:#eee}
+#palette21 button[aria-pressed=true]{outline:2px solid #5281d1;outline-offset:-2px}

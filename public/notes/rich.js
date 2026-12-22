@@ -87,6 +87,7 @@ function setupProse(field,raw,base,commit){
   function sync(){
     raw=proseModel(field).text;commit(raw);field.capture();
   }
+  field.syncFormat=sync;
   field.oninput=event=>{
     sync();
     if(event.isComposing||composing)return;
