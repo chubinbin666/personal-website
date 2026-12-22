@@ -124,7 +124,7 @@ body{--paper:#fff}
 <input hidden id="file" type="file" accept=".json,.md">
 </aside>
 <article>
-<div class="row" id="note-head"><button id="back">‹ 目录</button><button id="toggle-dir" aria-expanded="true">◧ 目录</button><b id="state" role="status">新笔记</b><button id="mode">预览</button><button id="extras" aria-label="笔记选项" aria-expanded="false" aria-controls="actions">•••</button></div>
+<div class="row" id="note-head"><button id="back">‹ 目录</button><button id="toggle-dir" aria-expanded="true">◧ 目录</button><b id="state" role="status">新笔记</b><details id="outline"><summary>文章目录</summary><nav id="outline-list" aria-label="文章目录"></nav></details><button id="mode">预览</button><button id="extras" aria-label="笔记选项" aria-expanded="false" aria-controls="actions">•••</button></div>
 <input id="title" maxlength="160" placeholder="笔记标题" aria-label="标题">
 <label for="folder-target">保存位置</label><select id="folder-target"></select>
 <div class="row" id="actions">
@@ -143,7 +143,7 @@ body{--paper:#fff}
 </div>
 <textarea id="body" maxlength="100000" placeholder="输入 / 选择命令，使用 #标签 和 [[笔记标题]]…" aria-label="正文"></textarea>
 <div id="blocks" hidden></div><div id="slash" hidden></div>
-<details id="outline" hidden><summary>文章目录</summary><nav id="outline-list" aria-label="文章目录"></nav></details>
+
 <div id="preview" hidden></div>
 <div class="row"><button id="save" class="primary">保存到云端</button><details class="menu" id="note-menu"><summary>更多</summary><button id="remove">删除</button></details></div>
 </article>

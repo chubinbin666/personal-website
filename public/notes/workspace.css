@@ -171,10 +171,8 @@ main.wrap{width:min(1540px,96%)}
   #desk .entry{touch-action:manipulation;user-select:none;-webkit-user-select:none}
   #desk #library .entry.armed{background:#497ee929;box-shadow:inset 3px 0 #497ee9}
   #desk #folder-controls button,#desk .block-bar button{min-height:42px;touch-action:manipulation}
-  #desk article:has(#preview[hidden]){padding-bottom:calc(var(--keyboard,0px) + max(240px,55dvh));overflow:visible}
+  #desk article:has(#preview[hidden]){padding-bottom:calc(var(--keyboard,0px) + 110px);overflow:visible}
   #desk #format{position:sticky;top:48px;bottom:auto;z-index:2;margin:0 -12px 10px;padding:4px 8px;box-shadow:0 2px 6px #162c4909;border-bottom:1px solid #899bb328}
-  #desk article:has(#preview[hidden]) #note-head{position:relative}
-  #desk article:has(#preview[hidden]) #format{top:0}
   #desk #format button{padding:5px 9px;min-height:38px}
   #desk .prose,#desk article textarea,#desk .sheet input,#slash input{font-size:max(16px,var(--size,16px))}
   #desk #blocks .prose{font-size:max(16px,var(--size,16px));touch-action:pan-y pinch-zoom}
@@ -190,7 +188,7 @@ main.wrap{width:min(1540px,96%)}
 [data-style=i]{font-style:italic}
 [data-style=u]{text-decoration:underline}
 [data-style=s]{text-decoration:line-through}
-[data-style=mark]{background:#ffed98;color:#433720}
+
 [data-style=red]{color:#da4848}
 [data-style=blue]{color:#3577de}
 [data-style=green]{color:#15946d}
@@ -219,3 +217,49 @@ main.wrap{width:min(1540px,96%)}
 .sheet .grip{position:absolute;right:-1px;top:0;width:12px;height:100%;border-right:3px solid #739ad780;cursor:col-resize;touch-action:none}
 #desk #preview{overflow-x:auto}
 @media(max-width:720px){.code-grid .highlight21{font-size:16px}}
+#desk #note-head{position:sticky;top:0;z-index:6;background:var(--paper)}
+#desk #outline{margin:0;border:0}
+#outline summary{cursor:pointer;list-style:none;padding:9px 4px;font-size:14px;white-space:nowrap}
+#outline summary::-webkit-details-marker{display:none}
+#outline summary::after{content:' ▾';color:#5273ad}
+#outline-list{position:absolute;top:100%;right:0;max-width:360px;max-height:min(52svh,420px);overflow:auto;overscroll-behavior:contain;background:var(--paper);box-shadow:0 8px 28px #182e5133;border-radius:12px}
+#outline-list button{min-height:42px}
+#outline-list button:hover{background:#5289ea1a}
+#preview :is(h1,h2,h3),.prose>[data-kind^=h]{scroll-margin-top:110px}
+@media(max-width:720px){
+ #desk #note-head{gap:2px;flex-wrap:nowrap;justify-content:space-between}
+ #desk #note-head button{white-space:nowrap;padding:6px 3px}
+ #desk #state{max-width:18%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #desk #extras{min-width:30px}
+ #desk #format{top:49px}
+}
+[data-style=red]{color:#c93636}
+[data-style=orange]{color:#c05415}
+[data-style=amber]{color:#987000}
+[data-style=green]{color:#198348}
+[data-style=teal]{color:#087e84}
+[data-style=blue]{color:#245fd0}
+[data-style=purple]{color:#8342b8}
+[data-style=pink]{color:#be397a}
+[data-style=gray]{color:#616b7c}
+[data-style=rose]{background:#ffcaca}
+[data-style=peach]{background:#ffdbb1}
+[data-style=mark]{background:#ffed98}
+[data-style=mint]{background:#c6f1cf}
+[data-style=aqua]{background:#b8efed}
+[data-style=sky]{background:#c5e2ff}
+[data-style=lavender]{background:#e5d4ff}
+[data-style=blush]{background:#ffd1e9}
+[data-style=silver]{background:#e1e5eb}
+#palette21{display:grid;gap:3px;width:min(398px,calc(100vw - 8px));max-width:none;max-height:45svh;background:var(--paper,#fff);z-index:30}
+#palette21>div{display:grid;grid-template-columns:64px repeat(9,minmax(0,1fr));align-items:center}
+#palette21>div:first-child{grid-template-columns:repeat(4,1fr)}
+#palette21 button{padding:0;min-width:0;height:34px;font-size:13px;border-radius:7px;touch-action:manipulation}
+#palette21>div:not(:first-child) button[data-style]{margin:1px;font:bold 17px Georgia;height:29px}
+#palette21 button:hover{outline:1px solid #7597da}
+#palette21 [data-style=b]{font-weight:bold}
+#palette21>div:nth-child(3) button[data-style]{background:#f5f7fa}
+.night .prose [data-style],.night #preview [data-style]{filter:brightness(1.2)}
+.night :is(.prose,#preview) :is([data-style=mark],[data-style=rose],[data-style=peach],[data-style=mint],[data-style=aqua],[data-style=sky],[data-style=lavender],[data-style=blush],[data-style=silver]){color:#243144;filter:none}
+header:has(#appearance[open]){position:relative;z-index:40}
+#desk #note-head{z-index:3}

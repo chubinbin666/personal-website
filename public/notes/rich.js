@@ -71,6 +71,7 @@ function setupProse(field,raw,base,commit){
   field.setAttribute('aria-label','笔记正文');
   field.setAttribute('aria-multiline','true');
   paintProse(field,raw);
+  field.rawLength=()=>raw.length;
   field.restore=(a,b=a)=>{
     field.focus({preventScroll:true});
     const m=proseModel(field);
@@ -84,7 +85,7 @@ function setupProse(field,raw,base,commit){
     $('body').setSelectionRange(base()+m.pos(r.startContainer,r.startOffset),base()+m.pos(r.endContainer,r.endOffset));
   };
   function sync(){
-    commit(proseModel(field).text);field.capture();
+    raw=proseModel(field).text;commit(raw);field.capture();
   }
   field.oninput=event=>{
     sync();
@@ -146,8 +147,12 @@ function setupProse(field,raw,base,commit){
       add+=prefix.replace(/\[x\]/i,'[ ]').replace(/^\d+/,n=>String(Number(n)+1));
     }
     const next=text.slice(0,from)+add+text.slice(b);
-    paintProse(field,next);commit(next);field.restore(from+add.length);
-    getSelection().anchorNode?.parentElement?.scrollIntoView({block:'nearest'});
+    paintProse(field,next);raw=next;commit(next);field.restore(from+add.length);
+    requestAnimationFrame(()=>{
+      if(document.activeElement!==field)return;
+      if(mobileLayout.matches)keepCaretInView();
+      else caretRow(field)?.scrollIntoView({block:'nearest'});
+    });
   };
 }
 function richFormat(key){

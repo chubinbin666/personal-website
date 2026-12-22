@@ -58,7 +58,7 @@ function edit(note) {
   $('state').dataset.dirty='false';
   $('note-menu').hidden=!note;
   $('note-menu').open=false;
-  $('outline').hidden=true;
+
   $('outline').open=false;
   $('outline-list').replaceChildren();
   delete $('preview').dataset.title;
@@ -327,27 +327,11 @@ $('mode').onclick=()=>{
   $('format').hidden=!preview.hidden;
   releaseFiles();
   preview.replaceChildren();
-  const outline=$('outline');
-  const links=$('outline-list');
-  links.replaceChildren();
-  outline.hidden=true;
+  $('outline').open=false;
   if (!preview.hidden) {
     preview.dataset.title=$('title').value;
     renderMarkdownPreview($('body').value,preview);
     enhance(preview);resumeReading();
-    for (const heading of preview.querySelectorAll('h1,h2,h3')) {
-      const link=document.createElement('button');
-      link.type='button';
-      link.textContent=heading.textContent;
-      link.dataset.level=heading.tagName.slice(1);
-      heading.tabIndex=-1;
-      link.onclick=()=>{
-        heading.focus({preventScroll:true});
-        heading.scrollIntoView({block:'start'});
-      };
-      links.append(link);
-    }
-    outline.hidden=!links.childElementCount;
   }
 };
 

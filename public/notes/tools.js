@@ -20,10 +20,10 @@ function stepEdit(delta){
     buildEditor();changed();
   }finally{replaying=false;}
 }
-const markers={i:'斜体',u:'下划线',s:'删除线',mark:'高亮',red:'红色',blue:'蓝色',green:'绿色'};
+const inks=['red', 'orange', 'amber', 'green', 'teal', 'blue', 'purple', 'pink', 'gray'],highlights=['rose', 'peach', 'mark', 'mint', 'aqua', 'sky', 'lavender', 'blush', 'silver'];
 function decorated(parent,value,depth=0){
   if(depth>10){parent.append(value);return;}
-  const re=/<(i|u|s|mark|red|blue|green)>([^\n]+?)<\/\1>/g;
+  const re=/<(i|u|s|red|orange|amber|green|teal|blue|purple|pink|gray|rose|peach|mark|mint|aqua|sky|lavender|blush|silver)>([^\n]+?)<\/\1>/g;
   let last=0;
   for(const m of value.matchAll(re)){
     if(m.index>last)parent.append(value.slice(last,m.index));
@@ -37,33 +37,76 @@ function decorateTree(parent){
   while(walk.nextNode())if(walk.currentNode.data.includes('<')&&!walk.currentNode.parentElement.closest('pre,table'))texts.push(walk.currentNode);
   for(const t of texts){const f=document.createDocumentFragment();decorated(f,t.data);t.replaceWith(f);}
 }
-let selectionSpan;
+let selectedRun;
 function showPalette(){
   const bar=$('palette21'),s=getSelection();
-  if(!s.rangeCount||s.isCollapsed||!s.anchorNode.parentElement?.closest('.prose')||s.anchorNode.parentElement.closest('.prose')!==s.focusNode.parentElement?.closest('.prose')){
-    bar.hidden=true;return;
-  }
-  const field=s.anchorNode.parentElement.closest('.prose');
-  field.capture();
-  const body=$('body'),a=body.selectionStart,b=body.selectionEnd;
-  if(a===b||body.value.slice(a,b).includes('\n')){bar.hidden=true;return;}
-  selectionSpan=[a,b];
-  const r=s.getRangeAt(0).getBoundingClientRect();
+  if(!s.rangeCount||s.isCollapsed){bar.hidden=true;return;}
+  const range=s.getRangeAt(0);
+  const rowOf=n=>(n.nodeType===1?n:n.parentElement)?.closest('.prose > [data-prefix]');
+  const row=rowOf(range.startContainer);
+  if(!row||row!==rowOf(range.endContainer)){bar.hidden=true;return;}
+  const before=document.createRange();before.selectNodeContents(row);
+  before.setEnd(range.startContainer,range.startOffset);
+  const start=before.toString().length,end=start+range.toString().length;
+  if(start===end){bar.hidden=true;return;}
+  selectedRun={row,start,end};
+  const r=range.getBoundingClientRect(),v=window.visualViewport;
   bar.hidden=false;
-  bar.style.left=Math.max(5,Math.min(innerWidth-bar.offsetWidth-5,r.left))+'px';
-  bar.style.top=(r.top>(visualViewport?.offsetTop||0)+64?r.top-53:r.bottom+8)+'px';
+  bar.style.left=Math.max(4,Math.min(innerWidth-bar.offsetWidth-4,r.left))+'px';
+  const top=Math.max((v?.offsetTop||0)+5,$('format').getBoundingClientRect().bottom+3),bottom=(v?.offsetTop||0)+(v?.height||innerHeight)-5;
+  bar.style.top=Math.max(Math.min(top,bottom-bar.offsetHeight),Math.min(bottom-bar.offsetHeight,r.top-bar.offsetHeight-6>top?r.top-bar.offsetHeight-6:r.bottom+6))+'px';
 }
 function applyMark(key){
-  if(!selectionSpan)return;
-  const [a,b]=selectionSpan,body=$('body'),text=body.value;
-  if(a!==body.selectionStart||b!==body.selectionEnd)return;
-  const l=key==='b'?'**':'<'+key+'>',r=key==='b'?'**':'</'+key+'>';
-  const unwrap=text.slice(0,a).endsWith(l)&&text.slice(b).startsWith(r);
-  if(!unwrap&&text.length+l.length+r.length>body.maxLength)return message('正文长度超限。');
-  const chosen=text.slice(a,b);
-  const start=unwrap?a-l.length:a+l.length;
-  body.value=unwrap?text.slice(0,a-l.length)+chosen+text.slice(b+r.length):text.slice(0,a)+l+chosen+r+text.slice(b);
-  changed();buildEditor(start,start+chosen.length);
+  if(!selectedRun?.row.isConnected)return;
+  const {row,start,end}=selectedRun,field=row.parentElement;
+  const runs=[],walker=document.createTreeWalker(row,NodeFilter.SHOW_TEXT);
+  let n,pos=0;
+  while((n=walker.nextNode())){
+    const styles=[];
+    for(let p=n.parentElement;p!==row;p=p.parentElement){
+      if(p.dataset.style)styles.push(p.dataset.style);
+      else if(p.matches('b,strong'))styles.push('b');
+    }
+    const origin=pos,stop=origin+n.length;
+    for(const cut of [start,end,stop]){
+      if(cut<=pos||cut>stop)continue;
+      runs.push({text:n.data.slice(pos-origin,cut-origin),styles:[...styles],selected:pos>=start&&pos<end});
+      pos=cut;
+    }
+  }
+  const family=highlights.includes(key)||key==='clearMark'?highlights:inks.includes(key)||key==='clearInk'?inks:[key];
+  const clear=key.startsWith('clear')||runs.filter(r=>r.selected).every(r=>r.styles.includes(key));
+  const fragment=document.createDocumentFragment();
+  let first,last,prev;
+  for(const run of runs){
+    let styles=run.styles;
+    if(run.selected){
+      styles=styles.filter(k=>!family.includes(k));
+      if(!clear)styles.push(key);
+    }
+    const signature=styles.join(',')+run.selected;
+    if(prev?.signature===signature){prev.text.appendData(run.text);continue;}
+    let el=document.createTextNode(run.text);
+    prev={signature,text:el};
+    if(run.selected){first??=el;last=el;}
+    for(const k of [...styles.filter(k=>k!=='b'),...styles.filter(k=>k==='b')]){
+      const wrap=node(k==='b'?'b':'span');
+      if(k!=='b')wrap.dataset.style=k;
+      wrap.append(el);el=wrap;
+    }
+    fragment.append(el);
+  }
+  if(!first)return;
+  const previous=[...row.childNodes];
+  row.replaceChildren(fragment);
+  const body=$('body');
+  if(body.value.length+proseModel(field).text.length-field.rawLength()>body.maxLength){
+    row.replaceChildren(...previous);return message('正文长度超限。');
+  }
+  field.focus({preventScroll:true});
+  getSelection().setBaseAndExtent(first,0,last,last.length);
+  field.dispatchEvent(new Event('input',{bubbles:true}));
+  showPalette();
 }
 function searchBody(){
   const box=panel('查找与替换'),query=node('input'),replace=node('input'),results=node('section');
@@ -74,7 +117,7 @@ function searchBody(){
     const raw=$('body').value,term=query.value;
     const matches=[];
     // Keep file identifiers, layout metadata and style delimiters intact.
-    const guard=/\[\[附件:[^\]]+\]\]|<!--sj:[^\n]*?-->|<\/?(?:mark|red|blue|green|i|s|u)>/g;
+    const guard=/\[\[附件:[^\]]+\]\]|<!--sj:[^\n]*?-->|<\/?(?:red|orange|amber|green|teal|blue|purple|pink|gray|rose|peach|mark|mint|aqua|sky|lavender|blush|silver|i|s|u)>/g;
     const spans=[...raw.matchAll(guard)];
     for(let i=raw.indexOf(term);i>=0;i=raw.indexOf(term,i+term.length)){
       if(!spans.some(m=>i<m.index+m[0].length && i+term.length>m.index))matches.push(i);
@@ -101,12 +144,24 @@ function searchBody(){
 function readingKey(){return 'cbb.read.'+user+'.'+active?.id;}
 function initTools(){
   const bar=node('div');bar.id='palette21';bar.hidden=true;document.body.append(bar);
-  for(const [k,label] of Object.entries({b:'加粗',...markers})){
-    const b=button(label,()=>applyMark(k));b.dataset.style=k;bar.append(b);
+  const actions=node('div');bar.append(actions);
+  for(const [k,label] of Object.entries({b:'加粗',i:'斜体',u:'下划线',s:'删除线'})){
+    const b=button(label,()=>applyMark(k));b.dataset.style=k;actions.append(b);
+  }
+  for(const keys of [highlights,inks]){
+    const bg=keys===highlights,line=node('div');
+    line.append(button(bg?'取消高亮':'默认字色',()=>applyMark(bg?'clearMark':'clearInk')));
+    keys.forEach((key,i)=>{
+      const label=(bg?'高亮':'字色')+'红橙黄绿青蓝紫粉灰'[i];
+      const b=button(bg?'':'A',()=>applyMark(key));
+      b.dataset.style=key;b.title=label;b.setAttribute('aria-label',label);line.append(b);
+    });
+    bar.append(line);
   }
   bar.onpointerdown=e=>e.preventDefault();
   document.addEventListener('selectionchange',showPalette);
-  window.addEventListener('scroll',()=>bar.hidden=true);
+  window.addEventListener('scroll',()=>bar.hidden=true,{passive:true});
+  document.addEventListener('pointerdown',e=>{if(!bar.contains(e.target))bar.hidden=true;});
   $('undo').onclick=()=>stepEdit(-1);$('redo').onclick=()=>stepEdit(1);
   $('find').onclick=searchBody;
   document.addEventListener('keydown',e=>{
@@ -115,10 +170,12 @@ function initTools(){
     if(k==='z'||k==='y'){e.preventDefault();stepEdit(k==='y'||e.shiftKey?1:-1);}
     if(k==='f'){e.preventDefault();searchBody();}
   });
+  let frame;
   window.addEventListener('scroll',()=>{
-    if(user&&active&&!$('preview').hidden&&(!mobileLayout.matches||$('desk').dataset.view==='detail')){
-      try{localStorage.setItem(readingKey(),scrollY);}catch{}
-    }
+    if(!user||!active||$('preview').hidden||(mobileLayout.matches&&$('desk').dataset.view!=='detail'))return;
+    const key=readingKey(),y=scrollY;
+    clearTimeout(frame);
+    frame=setTimeout(()=>{try{localStorage.setItem(key,y);}catch{}},160);
   },{passive:true});
   $('batch').onclick=()=>{
     bulkMode=!bulkMode;chosenNotes.clear();render();
