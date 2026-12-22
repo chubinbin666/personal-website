@@ -60,8 +60,28 @@ details summary{cursor:pointer;padding:8px;color:#214783}
   aside,article{padding:14px}
   article textarea,article #preview{min-height:48vh}
 }
+body{--paper:#fff}
+#desk :is(aside,article,input,textarea),#appearance[open]{background-color:var(--paper)}
+#appearance{margin-left:auto;position:relative;border-radius:12px}
+#appearance summary{white-space:nowrap}
+#palette{position:absolute;right:0;top:100%;z-index:5;width:215px;padding:14px;background:white;border:1px solid #dae4ee;border-radius:14px;box-shadow:0 10px 32px #18284020}
+#palette button{border-radius:8px;background:var(--swatch);color:#183730;min-height:44px}
+#palette input{width:100%;height:44px;padding:3px;cursor:pointer}
+#palette small{display:block;text-align:center;margin:0}
+@media(max-width:480px){header .wrap{gap:3px;font-size:14px}#logout{padding:8px}header b{display:none}}
 </style>
-<header><div class="wrap"><a href="../">← CBB Home</a><b>个人笔记</b><button id="logout" style="margin-left:auto" hidden>退出</button></div></header>
+<header><div class="wrap"><a href="../">← CBB Home</a><b>个人笔记</b><details id="appearance">
+<summary>外观</summary>
+<section id="palette" aria-label="笔记背景">
+<section class="row">
+<button style="--swatch:#f7f9f8">默认</button>
+<button style="--swatch:#d6eae1">松青</button>
+<button style="--swatch:#f4e5ca">暖纸</button>
+<button style="--swatch:#dbe7fa">晴蓝</button>
+</section>
+<input id="tint" type="color" aria-label="自定义背景色" value="#f7f9f8">
+<small id="theme-info">自定义颜色 · 仅此浏览器</small>
+</section></details><button id="logout" hidden>退出</button></div></header>
 <main class="wrap">
 <p id="msg" role="status"></p>
 <form id="login" method="dialog" hidden>
@@ -104,6 +124,7 @@ details summary{cursor:pointer;padding:8px;color:#214783}
 </article>
 </div>
 </main>
+<script src="appearance.js"></script>
 <script src="sdk.js"></script>
 <script src="session.js"></script>
 <script src="client.js"></script>

@@ -85,6 +85,12 @@ with sync_playwright() as p:
                 page.click('#logout')
         page.wait_for_selector('#desk')
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        page.click('#appearance summary')
+        page.click('#palette button:nth-child(2)')
+        assert page.input_value('#tint')=='#d6eae1'
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        page.locator('#tint').evaluate("el=>{el.value='#112233';el.dispatchEvent(new Event('change'))}")
+        page.click('#appearance summary')
         page.click("#add")
         page.fill('#title','第一篇')
         page.fill('#body','# SQL\n<img src=x>\n')
@@ -108,6 +114,10 @@ with sync_playwright() as p:
         page.reload()
         page.wait_for_selector('#desk')
         assert page.input_value('#title')=='第一篇'
+        assert page.input_value('#tint')=='#112233'
+        page.click('#appearance summary')
+        page.click('#palette button:first-child')
+        assert page.evaluate('document.body.style.backgroundColor')==''
         page.fill('#search','unknown')
         assert '没有匹配' in page.inner_text('#list')
         page.fill('#search','sql')
