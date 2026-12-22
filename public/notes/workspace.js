@@ -76,8 +76,8 @@ function panel(title){
   $('panel').showModal();
   return $('choices');
 }
-function openNote(note){
-  if(!discard())return;
+async function openNote(note){
+  if(!await discard())return;
   closePanel();displayNote(note);
 }
 function insert(text){
@@ -86,8 +86,8 @@ function insert(text){
   box.setRangeText(text,box.selectionStart,box.selectionEnd,'end');
   box.focus();changed();buildEditor(box.selectionStart);
 }
-function restoreText(row,target){
-  if(!discard())return;
+async function restoreText(row,target){
+  if(!await discard())return;
   closePanel();edit(target);setView('detail');
   $('title').value=row.title;
   $('body').value=row.body;
@@ -103,10 +103,10 @@ function drafts(){
     for(const key of Object.keys(localStorage).filter(k=>k.startsWith(draftPrefix()))){
       const row=JSON.parse(localStorage.getItem(key));
       const target=notes.find(n=>n.id===row.id && n.revision===row.revision);
-      box.append(button((row.title||'无标题')+' · '+new Date(row.time).toLocaleString(),()=>{
-        restoreText(row,target);
+      box.append(button((row.title||'无标题')+' · '+new Date(row.time).toLocaleString(),async()=>{
+        await restoreText(row,target);
         if(!saving && !$('panel').open){localStorage.removeItem(draftPrefix()+draftId);draftId=key.slice(draftPrefix().length);scheduleSave();}
-      }),button('删除这份草稿',()=>{if(confirm('删除本机草稿？')){localStorage.removeItem(key);updateRecovery();drafts();}}));
+      }),button('删除这份草稿',async()=>{if(await ask('删除本机草稿？')){localStorage.removeItem(key);updateRecovery();drafts();}}));
     }
   }catch{box.append('无法读取本机存储');}
 }
@@ -128,8 +128,8 @@ function bin(){
   const box=panel('回收站');
   if(!trash.length)box.append('回收站为空');
   for(const row of trash){
-    box.append(button('恢复 · '+row.title,()=>{
-      if(!discard())return;
+    box.append(button('恢复 · '+row.title,async()=>{
+      if(!await discard())return;
       closePanel();
       run(async()=>{
         const restored=check(await read(db.from('notes').update({deleted_at:null}).eq('id',row.id).eq('revision',row.revision).select()));

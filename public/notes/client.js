@@ -9,14 +9,15 @@ let folders=[], folderScope="all";
 let notes=[], active=null, dirty=false, busy=false, user=null;
 const message = text => $('msg').textContent=text;
 window.addEventListener("pageshow", e => { if(e.persisted) location.reload(); });
-const discard = () => {
+const discard = async () => {
   if (saving) {message('正在保存，请稍候。');return false;}
   if (!dirty) return true;
-  if (!confirm('离开当前编辑？未保存内容仅在本机草稿写入成功时可恢复。')) return false;
+  if (!await ask('离开当前编辑？未保存内容仅在本机草稿写入成功时可恢复。')) return false;
   clearTimeout(timer);
   return true;
 };
 function clear() {
+  document.querySelector('#decision[open]')?.close();
   resetWorkspace();
   collapsed.clear();
   user=null;
@@ -100,8 +101,9 @@ function renderFolders() {
   list.hidden=!term;
   $('folders').hidden=$('folder-controls').hidden=!!term;
   function entry(note,depth){
-    const b=button('',()=>{
-      if(!discard())return;
+    const b=button('',async event=>{
+      if(!acceptEntry(event,b))return;
+      if(!await discard())return;
       folderScope=note.folder_id || '';
       message('');displayNote(note);
     });
@@ -164,8 +166,8 @@ async function readFolders() {
   }
 }
 
-function askFolderName(label, initial='') {
-  const name=prompt(label,initial)?.trim();
+async function askFolderName(label, initial='') {
+  const name=await ask(label,initial);
   if (!name) return null;
   if (name.length>80) {
     message('文件夹名称最多 80 个字符。');
@@ -176,28 +178,29 @@ function askFolderName(label, initial='') {
 
 $('root-create').onclick=()=>createFolder(null);
 $('folder-create').onclick=()=>createFolder(folderScope);
-function createFolder(id){
-  if (!discard()) return;
+async function createFolder(id){
+  if (!await discard()) return;
   const parent=folders.find(folder=>folder.id===id);
   if (parent?.depth===3) return;
-  const name=askFolderName(parent?'输入子文件夹名称':'输入文件夹名称');
+  const name=await askFolderName(parent?'输入子文件夹名称':'输入文件夹名称');
   if (!name) return;
   run(async()=>{
     const created=check(await read(db.from('note_folders')
       .insert({name,parent_id:parent?.id || null,depth:(parent?.depth || 0)+1})
       .select('id,parent_id,depth,name')));
-    collapsed.delete(parent?.id);
+    for(let f=parent;f;f=folders.find(x=>x.id===f.parent_id))collapsed.delete(f.id);
     $('folders').open=true;
     folders.push(created);
     folderScope=created.id;
     edit(null);
     message('文件夹已创建。');
+    $('folder-tree').querySelector('button[aria-expanded][aria-current=true]')?.scrollIntoView({block:'nearest'});
   });
 };
-$('folder-rename').onclick=()=>{
+$('folder-rename').onclick=async()=>{
   const folder=folders.find(item=>item.id===folderScope);
-  if (!folder || !discard()) return;
-  const name=askFolderName('输入新的文件夹名称',folder.name);
+  if (!folder || !await discard()) return;
+  const name=await askFolderName('输入新的文件夹名称',folder.name);
   if (!name || name===folder.name) return;
   run(async()=>{
     check(await read(db.from('note_folders').update({name}).eq('id',folder.id).select('id')));
@@ -206,9 +209,9 @@ $('folder-rename').onclick=()=>{
     message('文件夹已重命名。');
   });
 };
-$('folder-delete').onclick=()=>{
+$('folder-delete').onclick=async()=>{
   const folder=folders.find(item=>item.id===folderScope);
-  if (!folder || !discard() || !confirm('删除此文件夹及其子文件夹？里面的笔记会保留在未分类。')) return;
+  if (!folder || !await discard() || !await ask('删除「'+folder.name+'」及其子文件夹？笔记会保留在未分类。')) return;
   run(async()=>{
     check(await read(db.from('note_folders').delete().eq('id',folder.id).select('id')));
     folderScope='';
@@ -281,7 +284,7 @@ $('login').onsubmit=e=>{
     await enter();
   });
 };
-$('logout').onclick=()=>{if(discard())run(async()=>{
+$('logout').onclick=async()=>{if(await discard())run(async()=>{
   clear();
   const {error}=await db.auth.signOut({scope:'local'});
   forgetDevice();
@@ -289,15 +292,17 @@ $('logout').onclick=()=>{if(discard())run(async()=>{
   message('已退出登录。');
 })};
 $('search').oninput=render;
-$('add').onclick=()=>{if(discard()){edit(null);setView('detail');message('');$('title').focus()}};
-$('back').onclick=()=>{
-  if (!discard()) return;
+$('add').onclick=async()=>{if(await discard()){edit(null);setView('detail');message('');$('title').focus()}};
+$('back').onclick=async()=>{
+  document.activeElement?.blur();
+  if(dirty && !blocked && fields().title && !saving)await saveNote(false);
+  if (!await discard()) return;
   if (dirty) edit(active);
   setView('list');
-  const selection=$('list').querySelector('[aria-current=true]') || $('search');
-  selection.focus({preventScroll:true});
+  document.activeElement?.blur();
+  hideSlash();closeExtras();
 };
-$('reload').onclick=()=>{if(discard())run(load)};
+$('reload').onclick=async()=>{if(await discard())run(load)};
 $('folder-target').onchange=$('title').oninput=$('body').oninput=()=>{dirty=true;$('state').textContent='未保存';$('state').dataset.dirty='true';message('');scheduleSave()};
 window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}};
 $('mode').onclick=()=>{
@@ -424,8 +429,8 @@ function check(rows){
   return rows[0];
 }
 $('save').onclick=()=>saveNote(false);
-$('remove').onclick=()=>{
-  if(active && confirm('移入回收站？未保存的修改不计入云端版本。'))run(async()=>{
+$('remove').onclick=async()=>{
+  if(active && await ask('移入回收站？未保存的修改不计入云端版本。'))run(async()=>{
     clearTimeout(timer);
     const row=check(await read(current(db.from('notes').update({deleted_at:new Date().toISOString()})).select()));
     trash.unshift(row);
@@ -435,8 +440,8 @@ $('remove').onclick=()=>{
     message('已移入回收站。');
   });
 };
-$('backup').onclick=()=>{
-  if(!confirm('导出全部正常笔记的标题和正文，不含文件夹、附件、历史、回收站和草稿。文件含私人内容，请妥善保管。'))return;
+$('backup').onclick=async()=>{
+  if(!await ask('导出全部正常笔记的标题和正文，不含文件夹、附件、历史、回收站和草稿。文件含私人内容，请妥善保管。'))return;
   const blob=new Blob([JSON.stringify(notes.map(({title,body})=>({title,body})))],{type:'application/json'});
   if(blob.size>10000000) message("导出文件大于 10 MB，请分拆为多个 JSON 数组后导入。");
   const a=document.createElement('a');
@@ -445,7 +450,7 @@ $('backup').onclick=()=>{
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 };
-$('restore').onclick=()=>{if(discard())$('file').click()};
+$('restore').onclick=async()=>{if(await discard())$('file').click()};
 $('file').onchange=()=>run(async()=>{
   const file=$('file').files[0];
   $('file').value='';
@@ -462,7 +467,7 @@ $('file').onchange=()=>run(async()=>{
   let rows;
   try{rows=JSON.parse(await file.text())}catch{fail('无效的 JSON 文件。')}
   if(!Array.isArray(rows)||!rows.length||!rows.every(n=>typeof n?.title==='string'&&n.title.trim()&&n.title.length<=160&&typeof n.body==='string'&&n.body.length<=100000))fail('备份为空或格式错误。');
-  if(!confirm('将新增 '+rows.length+' 篇笔记，重复导入会生成副本。'))return message('已取消。');
+  if(!await ask('将新增 '+rows.length+' 篇笔记，重复导入会生成副本。'))return message('已取消。');
   await read(db.from('notes').insert(rows.map(({title,body})=>({title,body}))));
   edit(null);
   try{await load()}catch{fail('导入已完成，请刷新查看，不要重复导入。')}

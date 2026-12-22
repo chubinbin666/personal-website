@@ -160,3 +160,28 @@ main.wrap{width:min(1540px,96%)}
 .prose>[data-kind=task]::before{cursor:pointer;font-size:1.15em;line-height:1.5}
 .prose>[data-marker="☑"]{color:#73869b;text-decoration:line-through}
 .prose:has(>div:only-child[data-kind=text]>br:only-child)::before{content:'输入正文，或按 / 插入内容';position:absolute;opacity:.48;pointer-events:none}
+#decision{width:min(360px,92vw);padding:20px;border:1px solid #8095ad45;border-radius:16px;background:var(--paper);color:inherit;box-shadow:0 12px 48px #12244138;overflow-wrap:anywhere}
+#decision::backdrop{background:#182c4355}
+#decision h3{font-size:17px;margin:0 0 16px}
+#decision input{font-size:16px;background:var(--paper)}
+#decision button{min-height:44px}
+#tap-hint{display:none}
+@media screen and (max-width:720px){
+  #tap-hint{display:block;background:none;color:inherit;opacity:.68;padding:4px 8px;font-size:12px}
+  #desk .entry{touch-action:manipulation;user-select:none;-webkit-user-select:none}
+  #desk #library .entry.armed{background:#497ee929;box-shadow:inset 3px 0 #497ee9}
+  #desk #folder-controls button,#desk .block-bar button{min-height:42px;touch-action:manipulation}
+  #desk article:has(#preview[hidden]){padding-bottom:calc(var(--keyboard,0px) + max(240px,55dvh));overflow:visible}
+  #desk #format{position:sticky;top:48px;bottom:auto;z-index:2;margin:0 -12px 10px;padding:4px 8px;box-shadow:0 2px 6px #162c4909;border-bottom:1px solid #899bb328}
+  #desk article:has(#preview[hidden]) #note-head{position:relative}
+  #desk article:has(#preview[hidden]) #format{top:0}
+  #desk #format button{padding:5px 9px;min-height:38px}
+  #desk .prose,#desk article textarea,#desk .sheet input,#slash input{font-size:max(16px,var(--size,16px))}
+  #desk #blocks .prose{font-size:max(16px,var(--size,16px));touch-action:pan-y pinch-zoom}
+  #desk article :is(input,textarea,.prose){scroll-margin-bottom:calc(var(--keyboard,0px) + 150px)}
+  #slash{width:min(270px,94vw);z-index:9;touch-action:pan-y}
+  #slash button{min-height:42px}
+  #decision{margin:10vh auto auto}
+  #desk #add{bottom:calc(60px + env(safe-area-inset-bottom))}
+  #desk #library{padding-bottom:150px}
+}

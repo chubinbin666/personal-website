@@ -73,10 +73,20 @@ with sync_playwright() as p:
         folders=[]
         errors=[]
         allowed=False
-        page=browser.new_context(viewport={'width':width,'height':850}).new_page()
+        page=browser.new_context(has_touch=width==320,is_mobile=width==320,viewport={'width':width,'height':850}).new_page()
         page.set_default_timeout(3500)
         page.on('pageerror',lambda error: (errors.append(str(error)),print(error)))
-        page.on('dialog',lambda dialog: dialog.accept(page.folder_name if dialog.type=='prompt' else ''))
+        def approve(name=None):
+            if name: page.fill('#decision input',name)
+            page.click('#decision .primary')
+        def open_entry(selector):
+            if width==320:
+                page.tap(selector)
+                assert not page.is_visible('#preview')
+                page.tap(selector)
+            else:
+                page.click(selector)
+
         page.route('**/*',respond)
         page.goto(url)
         assert page.is_checked("#remember")
@@ -116,6 +126,19 @@ with sync_playwright() as p:
             page.locator('.prose').evaluate("""el=>{const d=new DataTransfer();d.setData('text/plain','## 会议\\n- 记录\\n<img src=x>');el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:d,cancelable:true}))}""")
             assert page.input_value('#body')=='山间\n## 会议\n- 记录\n<img src=x>'
             assert not page.locator('.prose img').count()
+        if width==320:
+            page.tap('.prose')
+            page.keyboard.insert_text('中文')
+            page.keyboard.insert_text('／')
+            page.tap('#slash button:has-text("代码块")')
+            page.wait_for_selector('.code-grid textarea')
+            page.tap('.document-block button:has-text("移除")')
+            page.tap('#decision .primary')
+            page.wait_for_selector('.document-block',state='detached')
+            page.tap('[data-format=table]')
+            page.tap('.document-block button:has-text("移除")')
+            page.tap('#decision .primary')
+            page.wait_for_selector('.document-block',state='detached')
         page.fill('#title','第一篇')
         page.click('#source')
         page.fill('#body','# SQL\n<img src=x>\n练习')
@@ -173,12 +196,16 @@ with sync_playwright() as p:
         page.fill('#search','unknown')
         assert '没有匹配' in page.inner_text('#list')
         page.fill('#search','sql')
-        page.click('#list button')
+        open_entry('#list button')
         if width==320:
             assert not page.is_visible('#search')
-            page.click('#back')
+            session=page.context.new_cdp_session(page)
+            for kind,x in [('touchStart',270),('touchMove',110),('touchEnd',0)]:
+                session.send('Input.dispatchTouchEvent',dict(type=kind,touchPoints=[dict(x=x,y=280)] if x else []))
+            page.wait_for_selector('#search')
+            assert not page.evaluate('document.activeElement.id === "search"')
             assert page.input_value('#search')=='sql'
-            page.click('#list button')
+            open_entry('#list button')
             assert page.is_visible('#preview')
             page.click('#preview div')
         page.click('#source')
@@ -191,23 +218,28 @@ with sync_playwright() as p:
         page.get_by_text('记录已变更',exact=False).wait_for()
         assert page.input_value('#body')=='冲突'
         if width==320: page.click('#back')
-        page.click('#reload')
+        else: page.click('#reload')
+        approve()
+        if width==320: page.click('#reload')
         with page.expect_download() as download:
             page.click('#list-menu summary')
             page.click('#backup')
+            approve()
         data=download.value.path().read_bytes()
         assert json.loads(data)==[dict(title='第一篇',body='更新')]
         page.fill('#search','')
-        if width==320: page.click('#folder-tree .entry')
+        if width==320: open_entry('#folder-tree .entry')
         page.click('#note-menu summary')
         page.click('#remove')
+        approve()
         page.get_by_text('已移入回收站。').wait_for()
         page.set_input_files('#file',dict(name='test.json',mimeType='application/json',buffer=data))
+        approve()
         page.get_by_text('导入完成。').wait_for()
         assert page.input_value('#body')=='更新'
         for name in ('数据分析','SQL','排错记录'):
-            page.folder_name=name
             page.click('#folder-create')
+            approve(name)
             page.get_by_role('button',name=name,exact=True).wait_for()
         assert page.is_disabled('#folder-create')
         page.click('#appearance summary')
@@ -241,10 +273,11 @@ with sync_playwright() as p:
         assert page.locator('#folder-tree .entry',has_text='三级目录样例').count()==1
         page.get_by_role('button',name='数据分析',exact=True).click()
         assert page.locator('#list button').count()==0
-        page.folder_name='数据工作'
         page.click('#folder-rename')
+        approve('数据工作')
         page.get_by_role('button',name='数据工作',exact=True).wait_for()
         page.click('#folder-delete')
+        approve()
         page.get_by_text('文件夹已删除，笔记保留在未分类。').wait_for()
         assert not folders and all(note.get('folder_id') is None for note in rows)
         assert page.locator('#folder-tree .entry').count()==2
@@ -298,8 +331,8 @@ with sync_playwright() as p:
         page.get_by_text('保存失败 · 未保存').wait_for()
         page.unroute('**/rest/v1/notes?*')
         if width==320: page.click('#back')
-        page.click('#add')
-        if width==320: page.click('#back')
+        else: page.click('#add')
+        approve()
         page.click('#drafts')
         page.locator('#choices button').filter(has_text=rows[-1]['title']).first.click()
         assert page.input_value('#body')=='恢复演练'

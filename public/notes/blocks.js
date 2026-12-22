@@ -19,21 +19,24 @@ function initBlocks(){
     $('toggle-dir').setAttribute('aria-expanded',String(!hidden));
   };
   document.addEventListener('pointerdown',e=>{if(!$('slash').contains(e.target))hideSlash();});
-  document.addEventListener('scroll',e=>{if(e.target!==$('slash'))hideSlash();},true);
-  window.addEventListener('resize',hideSlash);
+  document.addEventListener('scroll',e=>{if(!mobileLayout.matches && e.target!==$('slash'))hideSlash();},true);
+  window.addEventListener('resize',()=>{if(!mobileLayout.matches)hideSlash();});
   $('body').onkeydown=slashKey;
+  document.addEventListener('beforeinput',mobileSlash,true);
+  document.addEventListener('input',lateSlash,true);
 }
 function hideSlash(){
   $('slash').hidden=true;
   $('slash').replaceChildren();
 }
 function slashKey(e){
-  if(e.key!=='/' || e.isComposing || e.metaKey || e.ctrlKey || e.altKey)return;
+  if(mobileLayout.matches && e.type==='keydown' && e.key==='Unidentified')return;
+  if(e.key!=='/' && e.key!=='／' || e.isComposing || e.metaKey || e.ctrlKey || e.altKey)return;
   const field=e.currentTarget,rich=field.isContentEditable;
   const pos=rich?$('body').selectionStart:field.selectionStart;
   const raw=rich?$('body').value:field.value;
   const saved=rich?getSelection().getRangeAt(0).cloneRange():null;
-  if(pos && !/\s/.test(raw[pos-1]))return;
+  if(!mobileLayout.matches && pos && !/\s/.test(raw[pos-1]))return;
   e.preventDefault();
   const menu=$('slash');
   const mirror=node('div',raw.slice(0,pos)),marker=node('span','|');
@@ -76,7 +79,7 @@ function slashKey(e){
     }
     select();
   }
-  input.oninput=populate;
+  input.oninput=()=>{input.value=input.value.replace(/^[／/]+/,'');populate();};
   input.onkeydown=event=>{
     if(event.isComposing)return;
     if(event.key==='Escape'){resume();}
@@ -85,16 +88,21 @@ function slashKey(e){
       event.preventDefault();index=(index+(event.key==='ArrowDown'?1:-1)+items.children.length)%items.children.length;select();
     }
   };
-  populate();input.focus({preventScroll:true});
+  populate();
+  if(mobileLayout.matches){
+    input.placeholder='筛选命令';
+    menu.querySelector('div').onmousedown=e=>e.preventDefault();
+    placeSlash();
+  }else input.focus({preventScroll:true});
 }
-function insertBlock(type){
+async function insertBlock(type){
   $('source').setAttribute('aria-pressed','false');$('source').textContent='源码';
   const body=$('body'), start=body.selectionStart,end=body.selectionEnd;
   const selected=body.value.slice(start,end);
   const before=start && body.value[start-1]!=='\n'?'\n':'';
   const after=body.value[end]==='\n'?'':'\n';
   const raw=type==='code'?fence+'\n'+selected+'\n'+fence:'| 项目 | 说明 |\n| --- | --- |\n|  |  |\n|  |  |';
-  if(type==='table' && selected && !confirm('用空白表格替换选中文字？'))return;
+  if(type==='table' && selected && !await ask('用空白表格替换选中文字？'))return;
   if(selected.includes(fence))return message('选区包含代码围栏，请另选插入位置。');
   if(body.value.length+raw.length+before.length+after.length-(end-start)>body.maxLength)return message('正文长度超限。');
   body.setRangeText(before+raw+after,start,end,'end');
@@ -157,8 +165,8 @@ function buildEditor(start,end=start,activate){
     block.dataset.start=offset(part);
     block.className='document-block';bar.className='block-bar';
     box.append(block);block.append(bar);
-    const remove=button('移除',()=>{
-      if(!confirm('移除此内容块？'))return;
+    const remove=button('移除',async()=>{
+      if(!await ask('移除此内容块？'))return;
       parts.splice(parts.indexOf(part),1);sync();buildEditor();
     });
     function position(){body.setSelectionRange(offset(part)+part.raw.length,offset(part)+part.raw.length);}
@@ -209,11 +217,11 @@ function buildEditor(start,end=start,activate){
           });
         });
       }
-      function alter(label,action){return button(label,()=>{action();update();draw();});}
+      function alter(label,action){return button(label,async()=>{if(await action()===false)return;update();draw();});}
       bar.append(node('span','表格'),alter('＋ 行',()=>rows.push(rows[0].map(()=>''))),
         alter('＋ 列',()=>{rows.forEach(r=>r.push(''));part.separator.push('---');}),
-        alter('减行',()=>{if(rows.length>1 && confirm('删除最后一行？'))rows.pop();}),
-        alter('减列',()=>{if(rows[0].length>1 && confirm('删除最后一列？')){rows.forEach(r=>r.pop());part.separator.pop();}}),remove);
+        alter('减行',async()=>{if(rows.length<2||!await ask('删除最后一行？'))return false;rows.pop();}),
+        alter('减列',async()=>{if(rows[0].length<2||!await ask('删除最后一列？'))return false;rows.forEach(r=>r.pop());part.separator.pop();}),remove);
       draw();
       if(part===initial)table.rows[1].cells[0].firstChild.focus();
     }

@@ -46,8 +46,19 @@ function initMobile(){
   function reposition(){
     const bottom=viewport && viewport.scale===1?Math.max(0,innerHeight-viewport.height-viewport.offsetTop):0;
     article.style.setProperty('--keyboard',bottom+'px');
+    article.style.setProperty('--visible', (viewport?.height||innerHeight)+'px');
+    placeSlash();
   }
-  viewport?.addEventListener('resize',reposition);
+  let timer;
+  function follow(){
+    clearTimeout(timer);
+    timer=setTimeout(keepCaretInView,75);
+  }
+  viewport?.addEventListener('resize',()=>{reposition();follow();});
+  article.addEventListener('focusin',follow);
+  article.addEventListener('input',follow);
+  article.addEventListener('keyup',follow);
+  article.addEventListener('touchstart',()=>clearTimeout(timer),{passive:true});
   viewport?.addEventListener('scroll',reposition);
   mobileLayout.addEventListener('change',closeExtras);
   reposition();
@@ -71,4 +82,106 @@ function initMobile(){
       closeExtras();$('back').click();
     }
   },{passive:false});
+}
+
+// Embedded browsers can silently suppress window.prompt and window.confirm.
+function ask(label,initial){
+  const previous=document.activeElement;
+  previous?.blur();
+  return new Promise(resolve=>{
+    const dialog=node('dialog'),form=node('form'),title=node('h3',label),actions=node('div');
+    dialog.id='decision';
+    title.id='decision-label';
+    dialog.setAttribute('aria-labelledby',title.id);
+    form.append(title);
+    const input=node('input');
+    if(initial!==undefined){
+      input.placeholder='文件夹名称';input.maxLength=80;input.value=initial;
+      input.required=true;input.autofocus=true;
+      input.oninput=()=>input.setCustomValidity('');
+      form.append(input);
+    }
+    const cancel=button('取消',()=>dialog.close()),ok=node('button',initial===undefined?'确认':'保存');
+    cancel.type='button';ok.type='submit';ok.className='primary';
+    actions.className='row';actions.append(cancel,ok);form.append(actions);
+    form.onsubmit=e=>{
+      e.preventDefault();
+      if(initial!==undefined && !input.value.trim()){
+        input.setCustomValidity('请输入文件夹名称');input.reportValidity();return;
+      }
+      dialog.close('yes');
+    };
+    dialog.onclose=()=>{
+      dialog.remove();
+      resolve(dialog.returnValue==='yes'?(initial===undefined?true:input.value.trim()):null);
+    };
+    dialog.append(form);document.body.append(dialog);dialog.showModal();
+    if(initial!==undefined){input.focus();input.select();}
+  });
+}
+let armedEntry,armTimeout;
+function acceptEntry(e,b){
+  if(!mobileLayout.matches || !e.detail)return true;
+  const open=armedEntry===b;
+  clearTimeout(armTimeout);
+  armedEntry?.classList.remove('armed');armedEntry=null;
+  if(open)return true;
+  armedEntry=b;b.classList.add('armed');
+  armTimeout=setTimeout(()=>{b.classList.remove('armed');armedEntry=null;},650);
+  return false;
+}
+function placeSlash(){
+  const menu=$('slash');
+  if(menu.hidden||!mobileLayout.matches)return;
+  const v=window.visualViewport;
+  const h=v?.height||innerHeight;
+  const available=Math.min(310,Math.max(120,h-156));
+  menu.style.maxHeight=available+'px';
+  menu.style.top=(v?.offsetTop||0)+Math.max(8,(h-available)/2-20)+'px';
+  menu.style.left=Math.max(8,(innerWidth-270)/2)+'px';
+}
+function triggerSlash(field){
+  field.capture?.();
+  slashKey({key:'/',currentTarget:field,preventDefault(){}});
+}
+function mobileSlash(e){
+  if(!mobileLayout.matches||!e.target.matches('#body,.prose')||!e.cancelable||e.isComposing)return;
+  if(e.inputType==='insertText' && ['/', '／'].includes(e.data)){
+    e.preventDefault();triggerSlash(e.target);
+  }
+}
+function lateSlash(e){
+  if(!mobileLayout.matches||!e.target.matches('#body,.prose')||!['/','／'].includes(e.data))return;
+  const field=e.target;
+  // Some keyboards send only a committed input event.
+  const s=getSelection();
+  if(field.isContentEditable){
+    const n=s.focusNode,i=s.focusOffset;
+    if(n?.nodeType!==3||!i||n.data[i-1]!==e.data)return;
+    n.deleteData(i-1,1);s.collapse(n,i-1);
+  }else{
+    const i=field.selectionStart;
+    if(!i||field.value[i-1]!==e.data)return;
+    field.setRangeText('',i-1,i,'end');
+  }
+  queueMicrotask(()=>{if(field.isConnected)triggerSlash(field);});
+}
+function keepCaretInView(){
+  const field=document.activeElement,v=window.visualViewport;
+  if(!mobileLayout.matches || !$('slash').hidden || !field.closest('#desk article') || !field.matches('.prose,textarea,input'))return;
+  let rect=field.getBoundingClientRect();
+  if(field.isContentEditable){
+    const s=getSelection();
+    const caret=s.rangeCount && s.getRangeAt(0).getClientRects()[0];
+    rect=caret||s.focusNode?.parentElement?.getBoundingClientRect()||rect;
+  }else if(field.tagName==='TEXTAREA'){
+    const mirror=node('div',field.value.slice(0,field.selectionEnd)),marker=node('span','|');
+    const css=getComputedStyle(field);
+    Object.assign(mirror.style,{position:'fixed',visibility:'hidden',width:field.clientWidth+'px',font:css.font,lineHeight:css.lineHeight,padding:css.padding,whiteSpace:field.wrap==='off'?'pre':'pre-wrap',overflowWrap:'break-word',top:rect.top-field.scrollTop+'px'});
+    mirror.append(marker);document.body.append(mirror);
+    rect=marker.getBoundingClientRect();mirror.remove();
+  }
+  const top=(v?.offsetTop||0)+75,bottom=(v?.offsetTop||0)+(v?.height||innerHeight)-135;
+  if(rect.bottom>bottom)window.scrollBy(0,rect.bottom-bottom+15);
+  else if(rect.top<top)window.scrollBy(0,rect.top-top-6);
 }
