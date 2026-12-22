@@ -28,6 +28,7 @@ function edit(note) {
   $('preview').replaceChildren();
   $('preview').hidden=true;
   $('body').hidden=false;
+  $('format').hidden=false;
   $('mode').textContent='预览';
   render();
 }
@@ -123,14 +124,83 @@ $('mode').onclick=()=>{
   preview.hidden=!preview.hidden;
   $('body').hidden=!preview.hidden;
   $('mode').textContent=preview.hidden?'预览':'编辑';
+  $('format').hidden=!preview.hidden;
   preview.replaceChildren();
-  if(!preview.hidden) for(const line of $('body').value.split('\n')){
-    const match=line.match(/^(#{1,3}) +/);
-    const el=document.createElement(match?'h'+match[1].length:'div');
-    el.textContent=line.slice(match?.[0].length||0).replace(/^[-*] /,'• ')||' ';
-    preview.append(el);
-  }
+  if (!preview.hidden) renderMarkdownPreview($('body').value,preview);
 };
+
+const markdownFormats={
+  heading: ['# ', '', '标题', true],
+  bold: ['**', '**', '文字', false],
+  list: ['- ', '', '列表项', true],
+  code: ['```\n', '\n```', '代码', true]
+};
+$('format').onclick=event=>{
+  const format=markdownFormats[event.target.dataset.format];
+  if (!format) return;
+  const textarea=$('body');
+  const [prefix,suffix,placeholder,block]=format;
+  const start=textarea.selectionStart;
+  const end=textarea.selectionEnd;
+  const selected=textarea.value.slice(start,end) || placeholder;
+  const leading=block && start>0 && textarea.value[start-1]!=='\n'?'\n':'';
+  const trailing=block && end<textarea.value.length && textarea.value[end]!=='\n'?'\n':'';
+  const replacement=leading+prefix+selected+suffix+trailing;
+  if (textarea.value.length-(end-start)+replacement.length>textarea.maxLength) {
+    message('正文已接近长度上限，无法插入格式。');
+    return;
+  }
+  textarea.setRangeText(replacement,start,end);
+  textarea.focus();
+  textarea.setSelectionRange(start+leading.length+prefix.length,start+leading.length+prefix.length+selected.length);
+  textarea.dispatchEvent(new Event('input'));
+};
+
+function renderMarkdownPreview(text,preview) {
+  let code=null;
+  let list=null;
+  for (const line of text.split(/\r?\n/)) {
+    if (/^```(?:[\w+-]+)? *$/.test(line)) {
+      list=null;
+      if (code) code=null;
+      else {
+        const pre=document.createElement('pre');
+        code=document.createElement('code');
+        pre.append(code);
+        preview.append(pre);
+      }
+      continue;
+    }
+    if (code) {
+      code.append(line+'\n');
+      continue;
+    }
+    const heading=line.match(/^(#{1,3}) +/);
+    const bullet=line.match(/^[-*] +/);
+    if (bullet && !list) {
+      list=document.createElement('ul');
+      preview.append(list);
+    }
+    if (!bullet) list=null;
+    const node=document.createElement(heading?'h'+heading[1].length:bullet?'li':'div');
+    const parts=line.slice((heading || bullet)?.[0].length || 0).split(/(\*\*[^*]+\*\*)/);
+    for (let i=0;i<parts.length;i++) {
+      if (i%2) {
+        const strong=document.createElement('strong');
+        strong.textContent=parts[i].slice(2,-2);
+        node.append(strong);
+      } else node.append(parts[i]);
+    }
+    if (!node.textContent) node.textContent=' ';
+    (list || preview).append(node);
+  }
+}
+
+document.addEventListener('keydown',event=>{
+  if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase()!=='s' || $('desk').hidden) return;
+  event.preventDefault();
+  if (dirty && !busy) $('save').click();
+});
 const current = query => query.eq('id',active.id).eq('revision',active.revision);
 function check(rows){
   if(rows.length!==1)fail('记录已变更或权限失效。请复制未保存的内容，再刷新核对。');

@@ -26,6 +26,10 @@ aside,article{background:white;border-radius:18px;min-width:0;padding:20px}
 #list time{display:block;font-size:12px}
 #remove{color:#a33426}
 .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+#format{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#format button{border:1px solid #d5e0ed;border-radius:8px;background:#f3f7fd;color:#173952;min-height:40px}
+#preview pre{padding:12px;border-radius:8px;background:#f3f7fd;white-space:pre-wrap}
+#preview code{font-family:ui-monospace,monospace}
 #preview{white-space:pre-wrap;overflow-wrap:anywhere;min-height:35vh}
 @media(max-width:720px){#desk{display:block}#list{max-height:25vh}article{margin-top:12px}aside,article{padding:14px}}
 </style>
@@ -52,7 +56,13 @@ aside,article{background:white;border-radius:18px;min-width:0;padding:20px}
 <article>
 <div class="row"><b id="state">新笔记</b><button id="mode">预览</button></div>
 <input id="title" maxlength="160" placeholder="笔记标题" aria-label="标题">
-<textarea id="body" maxlength="100000" placeholder="写下思绪，支持 Markdown 标题与列表…" aria-label="正文"></textarea>
+<div id="format" role="group" aria-label="正文格式">
+<button type="button" data-format="heading">标题</button>
+<button type="button" data-format="bold">加粗</button>
+<button type="button" data-format="list">列表</button>
+<button type="button" data-format="code">代码块</button>
+</div>
+<textarea id="body" maxlength="100000" placeholder="写下思绪，可用上方按钮添加格式…" aria-label="正文"></textarea>
 <div id="preview" hidden></div>
 <div class="row"><button id="remove">删除</button><button id="save" class="primary">保存到云端</button></div>
 </article>

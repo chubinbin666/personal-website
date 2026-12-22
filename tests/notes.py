@@ -61,10 +61,20 @@ with sync_playwright() as p:
         page.wait_for_selector('#desk')
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         page.fill('#title','第一篇')
-        page.fill('#body','# SQL\n<img src=x>')
+        page.fill('#body','# SQL\n<img src=x>\n')
+        page.locator('#body').evaluate('(el)=>el.setSelectionRange(el.value.length,el.value.length)')
+        page.click('[data-format=bold]')
+        page.locator('#body').evaluate('(el)=>el.setSelectionRange(el.value.length,el.value.length)')
+        page.click('[data-format=list]')
+        page.locator('#body').evaluate('(el)=>el.setSelectionRange(el.value.length,el.value.length)')
+        page.click('[data-format=code]')
+        assert page.inner_text('#state')=='未保存'
         page.click('#mode')
+        assert page.locator('#preview strong').count()==1
+        assert page.locator('#preview ul li').count()==1
+        assert page.locator('#preview pre code').count()==1
         assert page.inner_text('#preview h1')=='SQL' and not page.locator('#preview img').count()
-        page.click('#save')
+        page.keyboard.press('Control+s')
         page.get_by_text('已保存到云端。').wait_for()
         page.reload()
         page.wait_for_selector('#desk')
