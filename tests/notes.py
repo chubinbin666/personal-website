@@ -22,30 +22,55 @@ def respond(route):
         return route.fulfill(json=user)
     if '/notes_members' in req.url:
         return route.fulfill(json=[{'user_id':user['id']}] if allowed else [])
+    if '/rest/v1/note_folders' in req.url:
+        if req.method=='POST':
+            item=dict(req.post_data_json,id='folder'+str(len(folders)+1))
+            folders.append(item)
+            return route.fulfill(json=[item])
+        if req.method in ('PATCH','DELETE'):
+            item=next(folder for folder in folders if 'id=eq.'+folder['id'] in req.url)
+            if req.method=='PATCH':
+                item.update(req.post_data_json)
+            else:
+                removed={item['id']}
+                for folder in folders:
+                    if folder['parent_id'] in removed: removed.add(folder['id'])
+                folders[:]=[folder for folder in folders if folder['id'] not in removed]
+                for note in rows:
+                    if note.get('folder_id') in removed:
+                        note.update(folder_id=None,revision=note['revision']+1)
+            return route.fulfill(json=[item])
+        return route.fulfill(json=folders)
     assert '/rest/v1/notes' in req.url
     assert req.headers['authorization']=='Bearer dummy'
     if req.method=='POST':
         items=req.post_data_json
+        before=len(rows)
         for item in items if isinstance(items,list) else [items]:
             rows.append(dict(item,id=str(len(rows)+1),revision=1,updated_at='2026-01-01T10:00:00Z'))
+        return route.fulfill(json=rows[before:])
     if req.method in ('PATCH','DELETE'):
-        if 'revision=eq.'+str(rows[0]['revision']) not in req.url:
+        row=next((note for note in rows if 'id=eq.'+note['id'] in req.url),None)
+        if not row or 'revision=eq.'+str(row['revision']) not in req.url:
             return route.fulfill(json=[])
         if req.method=='DELETE':
-            return route.fulfill(json=[rows.pop()])
-        rows[0].update(req.post_data_json,revision=rows[0]['revision']+1)
+            rows.remove(row)
+        else:
+            row.update(req.post_data_json,revision=row['revision']+1)
+        return route.fulfill(json=[row])
     route.fulfill(json=rows)
 
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path='/usr/bin/chromium')
     for width in (320,1440):
         rows=[]
+        folders=[]
         errors=[]
         allowed=False
         page=browser.new_context(viewport={'width':width,'height':850}).new_page()
         page.set_default_timeout(3500)
         page.on('pageerror',lambda error: (errors.append(str(error)),print(error)))
-        page.on('dialog',lambda dialog: dialog.accept())
+        page.on('dialog',lambda dialog: dialog.accept(page.folder_name if dialog.type=='prompt' else ''))
         page.route('**/*',respond)
         page.goto(url)
         assert page.is_checked("#remember")
@@ -115,6 +140,32 @@ with sync_playwright() as p:
         page.set_input_files('#file',dict(name='test.json',mimeType='application/json',buffer=data))
         page.get_by_text('导入完成。').wait_for()
         assert page.input_value('#body')=='更新'
+        for name in ('数据分析','SQL','排错记录'):
+            page.folder_name=name
+            page.click('#folder-create')
+            page.get_by_role('button',name=name,exact=True).wait_for()
+        assert page.is_disabled('#folder-create')
+        page.click('#add')
+        page.fill('#title','三级目录样例')
+        page.click('#save')
+        page.get_by_text('已保存到云端。').wait_for()
+        assert rows[-1]['folder_id']==folders[-1]['id']
+        page.locator('#folder-target').select_option(folders[1]['id'])
+        page.click('#save')
+        page.get_by_text('已保存到云端。').wait_for()
+        assert rows[-1]['folder_id']==folders[1]['id']
+        page.reload()
+        page.locator('#folder-tree').get_by_role('button',name='SQL',exact=True).click()
+        assert page.locator('#list button').count()==1
+        page.get_by_role('button',name='数据分析',exact=True).click()
+        assert page.locator('#list button').count()==0
+        page.folder_name='数据工作'
+        page.click('#folder-rename')
+        page.get_by_role('button',name='数据工作',exact=True).wait_for()
+        page.click('#folder-delete')
+        page.get_by_text('文件夹已删除，笔记保留在未分类。').wait_for()
+        assert not folders and all(note.get('folder_id') is None for note in rows)
+        assert page.locator('#list button').count()==2
         page.click('#logout')
         page.get_by_text('已退出登录。').wait_for()
         page.reload()

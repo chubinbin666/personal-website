@@ -31,6 +31,13 @@ aside,article{background:white;border-radius:18px;min-width:0;padding:20px}
 #preview pre{padding:12px;border-radius:8px;background:#f3f7fd;white-space:pre-wrap}
 #preview code{font-family:ui-monospace,monospace}
 #preview{white-space:pre-wrap;overflow-wrap:anywhere;min-height:35vh}
+#folders{border:1px solid #d5e0ed;border-radius:10px;margin-top:8px}
+#folder-tree button{display:block;width:100%;text-align:left;overflow-wrap:anywhere}
+#folder-tree button[aria-current=true]{background:#dfebff}
+#folder-tree [data-depth="2"]{padding-inline-start:26px}
+#folder-tree [data-depth="3"]{padding-inline-start:40px}
+#folder-current{overflow-wrap:anywhere;color:#304565;font-size:14px}
+#folder-target{max-width:100%;display:block;padding:7px;font:inherit;margin:6px 0 10px}
 #list button b,.summary{display:block}
 .summary{color:#485870;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #list time{color:#485870;margin-top:3px}
@@ -69,6 +76,12 @@ details summary{cursor:pointer;padding:8px;color:#214783}
 <div id="desk" hidden>
 <aside>
 <div class="row"><h2>我的笔记</h2><button class="primary" id="add">＋ 新建</button></div>
+<details id="folders" open>
+<summary>文件夹</summary>
+<div id="folder-tree" aria-label="笔记文件夹"></div>
+<div class="row"><button id="folder-create">新建文件夹</button><button id="folder-rename" hidden>重命名</button><button id="folder-delete" hidden>删除文件夹</button></div>
+</details>
+<p id="folder-current">全部笔记</p>
 <input type="search" id="search" placeholder="搜索标题或正文" aria-label="搜索">
 <div id="list"></div>
 <div class="row"><button id="reload">刷新</button><details class="menu" id="list-menu"><summary>更多</summary><button id="backup">导出</button><button id="restore">导入</button></details></div>
@@ -77,6 +90,7 @@ details summary{cursor:pointer;padding:8px;color:#214783}
 <article>
 <div class="row"><button id="back">← 笔记列表</button><b id="state" role="status">新笔记</b><button id="mode">预览</button></div>
 <input id="title" maxlength="160" placeholder="笔记标题" aria-label="标题">
+<label for="folder-target">保存位置</label><select id="folder-target"></select>
 <div id="format" role="group" aria-label="正文格式">
 <button type="button" data-format="heading">标题</button>
 <button type="button" data-format="bold">加粗</button>

@@ -4,6 +4,7 @@ const db = supabase.createClient(base, apikey, {
   auth: { storage: loginStorage, detectSessionInUrl:false, storageKey:sessionKey }
 });
 const $ = id => document.getElementById(id);
+let folders=[], folderScope="all";
 let notes=[], active=null, dirty=false, busy=false, user=null;
 const message = text => $('msg').textContent=text;
 window.addEventListener("pageshow", e => { if(e.persisted) location.reload(); });
@@ -13,6 +14,8 @@ function clear() {
   notes=[];
   $('list').replaceChildren();
   $('search').value='';
+  folders=[];
+  folderScope='all';
   setView('list');
   edit(null);
   $('desk').hidden=$('logout').hidden=true;
@@ -32,6 +35,7 @@ function edit(note) {
   active=note;
   dirty=false;
   $('title').value=note?.title || '';
+  renderFolderPicker(note ? note.folder_id : folderScope);
   $('body').value=note?.body || '';
   $('state').textContent=note?'云端笔记':'新笔记';
   $('state').dataset.dirty='false';
@@ -48,11 +52,13 @@ function edit(note) {
   render();
 }
 function render() {
+  renderFolders();
   const list=$('list');
   const scroll=list.scrollTop;
   list.replaceChildren();
   const term=$('search').value.trim().toLowerCase();
   for (const note of notes) {
+    if (folderScope!=='all' && (note.folder_id || '')!==folderScope) continue;
     if (!(note.title+' '+note.body).toLowerCase().includes(term)) continue;
     const b=document.createElement('button');
     const title=document.createElement('b');
@@ -71,6 +77,108 @@ function render() {
   list.scrollTop=scroll;
   if(!list.childElementCount) list.textContent=term?'没有匹配的笔记':'暂无笔记，开始写第一篇吧。';
 }
+function folderName(id) {
+  const folder=folders.find(item=>item.id===id);
+  if (!folder) return '未分类';
+  return folder.parent_id ? folderName(folder.parent_id)+' / '+folder.name : folder.name;
+}
+function orderedFolders(parent=null) {
+  return folders.filter(folder=>folder.parent_id===parent)
+    .sort((a,b)=>a.name.localeCompare(b.name,'zh-CN'))
+    .flatMap(folder=>[folder,...orderedFolders(folder.id)]);
+}
+function renderFolderPicker(id) {
+  const picker=$('folder-target');
+  picker.replaceChildren(new Option('未分类',''));
+  for (const folder of orderedFolders()) picker.add(new Option(folderName(folder.id),folder.id));
+  picker.value=folders.some(folder=>folder.id===id)?id:'';
+}
+function renderFolders() {
+  const tree=$('folder-tree');
+  const selected=folders.find(folder=>folder.id===folderScope);
+  tree.replaceChildren();
+  for (const folder of [{id:'all',name:'全部笔记'},{id:'',name:'未分类'},...orderedFolders()]) {
+    const button=document.createElement('button');
+    button.type='button';
+    button.textContent=folder.name;
+    button.dataset.depth=folder.depth || 0;
+    button.setAttribute('aria-current',String(folderScope===folder.id));
+    button.onclick=()=>{
+      if (folderScope===folder.id || !discard()) return;
+      folderScope=folder.id;
+      if (dirty || !active) edit(active);
+      else render();
+      tree.querySelector('[aria-current=true]')?.focus({preventScroll:true});
+    };
+    tree.append(button);
+  }
+  $('folder-current').textContent=folderScope==='all'?'全部笔记':folderName(folderScope);
+  $('folder-create').disabled=selected?.depth===3;
+  $('folder-create').textContent=selected
+    ? selected.depth===3?'已达三级':'新建子文件夹'
+    : '新建文件夹';
+  $('folder-rename').hidden=$('folder-delete').hidden=!selected;
+}
+
+async function readFolders() {
+  const all=[];
+  for (let i=0;;i+=100) {
+    const page=await read(db.from('note_folders').select('id,parent_id,depth,name').order('id').range(i,i+99));
+    all.push(...page);
+    if (page.length<100) return all;
+  }
+}
+
+function askFolderName(label, initial='') {
+  const name=prompt(label,initial)?.trim();
+  if (!name) return null;
+  if (name.length>80) {
+    message('文件夹名称最多 80 个字符。');
+    return null;
+  }
+  return name;
+}
+
+$('folder-create').onclick=()=>{
+  if (!discard()) return;
+  const parent=folders.find(folder=>folder.id===folderScope);
+  if (parent?.depth===3) return;
+  const name=askFolderName(parent?'输入子文件夹名称':'输入文件夹名称');
+  if (!name) return;
+  run(async()=>{
+    const created=check(await read(db.from('note_folders')
+      .insert({name,parent_id:parent?.id || null,depth:(parent?.depth || 0)+1})
+      .select('id,parent_id,depth,name')));
+    folders.push(created);
+    folderScope=created.id;
+    edit(null);
+    message('文件夹已创建。');
+  });
+};
+$('folder-rename').onclick=()=>{
+  const folder=folders.find(item=>item.id===folderScope);
+  if (!folder || !discard()) return;
+  const name=askFolderName('输入新的文件夹名称',folder.name);
+  if (!name || name===folder.name) return;
+  run(async()=>{
+    check(await read(db.from('note_folders').update({name}).eq('id',folder.id).select('id')));
+    folder.name=name;
+    edit(active);
+    message('文件夹已重命名。');
+  });
+};
+$('folder-delete').onclick=()=>{
+  const folder=folders.find(item=>item.id===folderScope);
+  if (!folder || !discard() || !confirm('删除此文件夹及其子文件夹？里面的笔记会保留在未分类。')) return;
+  run(async()=>{
+    check(await read(db.from('note_folders').delete().eq('id',folder.id).select('id')));
+    folderScope='';
+    edit(null);
+    try {await load()} catch {fail('文件夹已删除，请刷新核对列表。')}
+    message('文件夹已删除，笔记保留在未分类。');
+  });
+};
+
 function fail(text){throw new Error(text)}
 async function read(request) {
   const {data,error}=await request;
@@ -92,8 +200,10 @@ async function load() {
     all.push(...page);
     if(page.length<100) break;
   }
+  folders=await readFolders();
+  if (folderScope && folderScope!=='all' && !folders.some(folder=>folder.id===folderScope)) folderScope='all';
   notes=all;
-  edit(notes[0]);
+  edit(notes.find(note=>folderScope==='all' || (note.folder_id || '')===folderScope));
   message('');
 }
 async function enter() {
@@ -146,7 +256,7 @@ $('back').onclick=()=>{
   selection.focus({preventScroll:true});
 };
 $('reload').onclick=()=>{if(discard())run(load)};
-$('title').oninput=$('body').oninput=()=>{dirty=true;$('state').textContent='未保存';$('state').dataset.dirty='true';message('')};
+$('folder-target').onchange=$('title').oninput=$('body').oninput=()=>{dirty=true;$('state').textContent='未保存';$('state').dataset.dirty='true';message('')};
 window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}};
 $('mode').onclick=()=>{
   const preview=$('preview');
@@ -255,7 +365,7 @@ function check(rows){
   return rows[0];
 }
 $('save').onclick=()=>run(async()=>{
-  const row={title:$('title').value.trim(),body:$('body').value};
+  const row={title:$('title').value.trim(),body:$('body').value,folder_id:$('folder-target').value || null};
   if(!row.title)fail('请输入标题。');
   const table=db.from('notes');
   const query=active?current(table.update(row)):table.insert(row);
