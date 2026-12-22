@@ -1,0 +1,57 @@
+#tools,#actions{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}
+#tools button,#actions button,#choices button,#focus{font-size:14px;padding:8px;border-radius:8px;background:#507fc512;color:inherit}
+#tools button:hover,#actions button:hover,#choices button:hover{background:#507fc530}
+#desk select{padding:7px;border:1px solid #8298ac65;border-radius:8px;font:inherit;max-width:100%}
+#desk label[for=folder-target]{padding:0;margin:4px 0;background:none;color:inherit;box-shadow:none}
+#desk h2{font-size:19px;margin:8px 0}
+#desk #format button{padding:7px 10px}
+#panel{width:min(560px,94vw);max-height:82dvh;border:0;border-radius:18px;padding:20px;color:inherit;background:var(--paper);overflow-wrap:anywhere}
+#panel::backdrop{background:#0c1e3970}
+#choices>button{display:block;width:100%;text-align:left;margin:6px 0;white-space:pre-wrap}
+#choices svg{width:100%;max-height:400px}
+#choices pre{white-space:pre-wrap}
+#preview img{max-width:100%;display:block}
+#preview input{display:inline;width:auto;margin-right:8px}
+#preview table{border-collapse:collapse;width:100%;table-layout:fixed}
+#preview td,#preview th{border:1px solid #8898aa;padding:6px}
+#preview code b{color:#924fab}
+.night #preview code b{color:#dab2ff}
+#preview button{color:#235cbb;padding:3px 5px}
+.night #preview button{color:#adccff}
+#preview h1,#preview h2,#preview h3{cursor:pointer}
+@media(min-width:721px) and (max-width:1049px){#desk{grid-template-columns:1fr 1fr}#desk article{grid-column:1/-1}}
+@media(min-width:1050px){main.wrap{width:min(1480px,96%)}#desk{grid-template-columns:21% 24% minmax(0,1fr);gap:12px}#body{min-height:52vh}}
+@media(max-width:720px){#library{margin-bottom:10px}#library h2{display:none}}
+#desk.focus{display:block;max-width:900px;margin:auto}
+#desk.focus aside,#desk.focus #back{display:none}
+#desk.focus #body{min-height:65vh}
+@media print{
+body>*:not(main),main>*:not(#desk),#desk aside,#desk article>*:not(#preview),#preview button:not(.reference){display:none!important}
+#desk,#desk article,#desk #preview{display:block!important;color:black!important;background:white!important}
+#preview:before{display:block;content:attr(data-title);font-size:24pt}
+}
+#desk article>.row:first-child{gap:3px}
+#desk article>.row:first-child button{padding:8px 6px;font-size:14px}
+#desk article label[for=folder-target]{display:inline;width:auto;font-size:14px;margin-right:8px}
+#desk #folder-target{display:inline-block;max-width:65%}
+#desk #actions{justify-content:flex-start;border-block:1px solid #899bb32e;padding:6px 0}
+#desk #actions button,#desk #template{font-size:13px;padding:6px}
+#desk #actions button{background:transparent}
+#desk #actions button:hover{background:#7893be22}
+#desk #preview h1,#desk #preview h2,#desk #preview h3{margin:14px 0 8px}
+#desk #preview :is(h1,h2,h3)[aria-expanded=false]::after{content:' ＋';font-size:14px}
+#desk #preview table{margin:12px 0}
+#desk #preview th{background:#7893be12}
+#desk #preview img{margin:8px 0;border-radius:8px}
+#desk #preview pre button{display:block;margin-left:auto}
+#desk.focus :is(#actions,#folder-target,label[for=folder-target]){display:none}
+@media(max-width:720px){
+#desk #actions{flex-wrap:nowrap;overflow:auto}
+#desk #actions>*{flex:none;white-space:nowrap}
+#desk #actions #template{width:85px}
+#desk #format{gap:4px}
+#desk #format button{font-size:13px;padding:5px 7px;min-height:36px}
+#desk #state{font-size:12px;padding:4px 5px}
+#desk article:has(#body[hidden]) :is(#template,#folder-target,label[for=folder-target]){display:none}
+#desk #back{font-size:13px}
+}

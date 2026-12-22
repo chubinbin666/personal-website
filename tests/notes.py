@@ -22,6 +22,11 @@ def respond(route):
         return route.fulfill(json=user)
     if '/notes_members' in req.url:
         return route.fulfill(json=[{'user_id':user['id']}] if allowed else [])
+    if '/rest/v1/note_versions' in req.url:
+        return route.fulfill(json=[dict(title='旧版本',body='历史',updated_at='2026-01-01')])
+    if '/rest/v1/note_files' in req.url:
+        if req.method=='POST': assets.append(dict(req.post_data_json,id='12345678-1111-2222-3333-444444444444'))
+        return route.fulfill(json=assets)
     if '/rest/v1/note_folders' in req.url:
         if req.method=='POST':
             item=dict(req.post_data_json,id='folder'+str(len(folders)+1))
@@ -64,6 +69,7 @@ with sync_playwright() as p:
     browser=p.chromium.launch(executable_path='/usr/bin/chromium')
     for width in (320,1440):
         rows=[]
+        assets=[]
         folders=[]
         errors=[]
         allowed=False
@@ -100,7 +106,7 @@ with sync_playwright() as p:
         page.click('[data-format=list]')
         page.locator('#body').evaluate('(el)=>el.setSelectionRange(el.value.length,el.value.length)')
         page.click('[data-format=code]')
-        assert page.inner_text('#state')=='未保存'
+        assert page.inner_text('#state')=='本机草稿'
         page.click('#mode')
         assert page.locator('#preview strong').count()==1
         assert page.locator('#preview ul li').count()==1
@@ -155,7 +161,7 @@ with sync_playwright() as p:
         if width==320: page.click('#list button')
         page.click('#note-menu summary')
         page.click('#remove')
-        page.get_by_text('已删除。').wait_for()
+        page.get_by_text('已移入回收站。').wait_for()
         page.set_input_files('#file',dict(name='test.json',mimeType='application/json',buffer=data))
         page.get_by_text('导入完成。').wait_for()
         assert page.input_value('#body')=='更新'
@@ -199,6 +205,56 @@ with sync_playwright() as p:
         page.get_by_text('文件夹已删除，笔记保留在未分类。').wait_for()
         assert not folders and all(note.get('folder_id') is None for note in rows)
         assert page.locator('#list button').count()==2
+        page.click('#trash')
+        page.click('#choices button')
+        page.get_by_text('已恢复。').wait_for()
+        page.click('#history-btn')
+        page.click('#choices summary')
+        page.click('#choices button')
+        assert page.input_value('#body')=='历史'
+        page.click('#save')
+        page.get_by_text('已保存到云端。').wait_for()
+        if width==320: page.click('#back')
+        page.click('#daily')
+        page.fill('#body','# 山间周记\n- [ ] 整理旅行照片\n[[三级目录样例]] #旅行\n| 地点 | 日期 |\n| --- | --- |\n| 北京 | 周六 |\n')
+        page.locator("#state",has_text="已保存").wait_for(timeout=6000)
+        assert '#旅行' in rows[-1]['body']
+        page.set_input_files('#attachment',dict(name='test.png',mimeType='image/png',buffer=image))
+        from playwright.sync_api import expect
+        import re
+        expect(page.locator("#body")).to_have_value(re.compile("附件:"))
+        page.click('#mode')
+        page.wait_for_selector('#preview img')
+        assert page.locator('#preview table tr').count()==2
+        page.check('#preview input')
+        assert '[x]' in page.input_value('#body')
+        page.click('#save')
+        page.get_by_text('已保存到云端。').wait_for()
+        page.click('#preview .reference')
+        assert page.inner_text('#links')=='反链 1'
+        page.click('#links')
+        page.click('#choices button')
+        page.click('#mode')
+        page.evaluate('window.scrollTo(0,0)')
+        import os
+        if os.getenv('NOTES_SCREENSHOTS'):
+            page.screenshot(path=f'/workspace/shared/downloads/v2-{width}.png',full_page=True)
+        page.click('#mode')
+        page.fill('#body','')
+        page.press('#body','/')
+        page.get_by_role('button',name='待办',exact=True).last.click()
+        assert page.input_value('#body').startswith('- [ ]')
+        page.fill('#body','恢复演练')
+        page.route('**/rest/v1/notes?*',lambda route: route.abort())
+        page.click('#save')
+        page.get_by_text('保存失败 · 未保存').wait_for()
+        page.unroute('**/rest/v1/notes?*')
+        if width==320: page.click('#back')
+        page.click('#drafts')
+        page.locator('#choices button').filter(has_text=rows[-1]['title']).first.click()
+        assert page.input_value('#body')=='恢复演练'
+        page.click('#save')
+        page.get_by_text('已保存到云端。').wait_for()
         page.click('#logout')
         page.get_by_text('已退出登录。').wait_for()
         page.reload()

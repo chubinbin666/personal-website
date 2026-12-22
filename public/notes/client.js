@@ -8,8 +8,15 @@ let folders=[], folderScope="all";
 let notes=[], active=null, dirty=false, busy=false, user=null;
 const message = text => $('msg').textContent=text;
 window.addEventListener("pageshow", e => { if(e.persisted) location.reload(); });
-const discard = () => !dirty || confirm('放弃尚未保存的修改？');
+const discard = () => {
+  if (saving) {message('正在保存，请稍候。');return false;}
+  if (!dirty) return true;
+  if (!confirm('离开当前编辑？未保存内容仅在本机草稿写入成功时可恢复。')) return false;
+  clearTimeout(timer);
+  return true;
+};
 function clear() {
+  resetWorkspace();
   user=null;
   notesAppearance(null);
   notes=[];
@@ -33,6 +40,7 @@ function setView(view) {
   if (mobileLayout.matches) window.scrollTo(0,view==='detail'?0:listScroll);
 }
 function edit(note) {
+  switchDraft();
   active=note;
   dirty=false;
   $('title').value=note?.title || '';
@@ -45,6 +53,7 @@ function edit(note) {
   $('outline').hidden=true;
   $('outline').open=false;
   $('outline-list').replaceChildren();
+  delete $('preview').dataset.title;
   $('preview').replaceChildren();
   $('preview').hidden=true;
   $('body').hidden=false;
@@ -54,12 +63,13 @@ function edit(note) {
 }
 function render() {
   renderFolders();
+  showLinks();
   const list=$('list');
   const scroll=list.scrollTop;
   list.replaceChildren();
   const term=$('search').value.trim().toLowerCase();
   for (const note of notes) {
-    if (folderScope!=='all' && (note.folder_id || '')!==folderScope) continue;
+    if (!term && folderScope!=='all' && (note.folder_id || '')!==folderScope) continue;
     if (!(note.title+' '+note.body).toLowerCase().includes(term)) continue;
     const b=document.createElement('button');
     const title=document.createElement('b');
@@ -67,6 +77,7 @@ function render() {
     const summary=document.createElement('span');
     summary.className='summary';
     summary.textContent=note.body.replace(/\s+/g,' ').trim().slice(0,120) || '空白笔记';
+    highlight(title,term);highlight(summary,term);
     b.append(title,summary);
     b.setAttribute('aria-current',String(note.id===active?.id));
     const time=document.createElement('time');
@@ -183,12 +194,14 @@ $('folder-delete').onclick=()=>{
 
 function fail(text){throw new Error(text)}
 async function read(request) {
+  const owner=user;
   const {data,error}=await request;
+  if(owner!==user)fail('登录状态已变更。');
   if(error) fail('请求失败，请检查网络或登录状态。重试写入前请核对云端记录。');
   return data;
 }
 async function run(task) {
-  if(busy)return;
+  if(busy || saving)return;
   busy=true;
   message('处理中…');
   $('desk').inert=$('login').inert=$('logout').disabled=true;
@@ -204,7 +217,8 @@ async function load() {
   }
   folders=await readFolders();
   if (folderScope && folderScope!=='all' && !folders.some(folder=>folder.id===folderScope)) folderScope='all';
-  notes=all;
+  trash=all.filter(n=>n.deleted_at);
+  notes=all.filter(n=>!n.deleted_at);
   edit(notes.find(note=>folderScope==='all' || (note.folder_id || '')===folderScope));
   message('');
 }
@@ -258,7 +272,7 @@ $('back').onclick=()=>{
   selection.focus({preventScroll:true});
 };
 $('reload').onclick=()=>{if(discard())run(load)};
-$('folder-target').onchange=$('title').oninput=$('body').oninput=()=>{dirty=true;$('state').textContent='未保存';$('state').dataset.dirty='true';message('')};
+$('folder-target').onchange=$('title').oninput=$('body').oninput=()=>{dirty=true;$('state').textContent='未保存';$('state').dataset.dirty='true';message('');scheduleSave()};
 window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}};
 $('mode').onclick=()=>{
   const preview=$('preview');
@@ -266,13 +280,16 @@ $('mode').onclick=()=>{
   $('body').hidden=!preview.hidden;
   $('mode').textContent=preview.hidden?'预览':'编辑';
   $('format').hidden=!preview.hidden;
+  releaseFiles();
   preview.replaceChildren();
   const outline=$('outline');
   const links=$('outline-list');
   links.replaceChildren();
   outline.hidden=true;
   if (!preview.hidden) {
+    preview.dataset.title=$('title').value;
     renderMarkdownPreview($('body').value,preview);
+    enhance(preview);
     for (const heading of preview.querySelectorAll('h1,h2,h3')) {
       const link=document.createElement('button');
       link.type='button';
@@ -290,6 +307,9 @@ $('mode').onclick=()=>{
 };
 
 const markdownFormats={
+  todo:['- [ ] ','','待办事项',true],
+  wiki:['[[',']]','笔记标题',false],
+  table:['| 项目 | ',' |\n| --- | --- |\n| 示例 | 内容 |','说明',true],
   heading: ['# ', '', '标题', true],
   bold: ['**', '**', '文字', false],
   list: ['- ', '', '列表项', true],
@@ -319,7 +339,8 @@ $('format').onclick=event=>{
 function renderMarkdownPreview(text,preview) {
   let code=null;
   let list=null;
-  for (const line of text.split(/\r?\n/)) {
+  const source=text.split(/\r?\n/);
+  for (const [index,line] of source.entries()) {
     if (/^```(?:[\w+-]+)? *$/.test(line)) {
       list=null;
       if (code) code=null;
@@ -343,6 +364,7 @@ function renderMarkdownPreview(text,preview) {
     }
     if (!bullet) list=null;
     const node=document.createElement(heading?'h'+heading[1].length:bullet?'li':'div');
+    if(bullet)node.dataset.line=index;
     const parts=line.slice((heading || bullet)?.[0].length || 0).split(/(\*\*[^*]+\*\*)/);
     for (let i=0;i<parts.length;i++) {
       if (i%2) {
@@ -366,35 +388,20 @@ function check(rows){
   if(rows.length!==1)fail('记录已变更或权限失效。请复制未保存的内容，再刷新核对。');
   return rows[0];
 }
-$('save').onclick=()=>run(async()=>{
-  const row={title:$('title').value.trim(),body:$('body').value,folder_id:$('folder-target').value || null};
-  if(!row.title)fail('请输入标题。');
-  const table=db.from('notes');
-  const query=active?current(table.update(row)):table.insert(row);
-  $('state').textContent='正在保存…';
-  let saved;
-  try {saved=check(await read(query.select()))}
-  catch(error) {
-    $('state').textContent='保存失败 · 未保存';
-    $('state').dataset.dirty='true';
-    throw error;
-  }
-  notes=[saved,...notes.filter(n=>n.id!==saved.id)];
-  edit(saved);
-  $('state').textContent='已保存';
-  message('已保存到云端。');
-});
+$('save').onclick=()=>saveNote(false);
 $('remove').onclick=()=>{
-  if(active && confirm('永久删除这篇笔记及未保存修改？'))run(async()=>{
-    check(await read(current(db.from('notes').delete()).select()));
-    notes=notes.filter(n=>n.id!==active.id);
+  if(active && confirm('移入回收站？未保存的修改不计入云端版本。'))run(async()=>{
+    clearTimeout(timer);
+    const row=check(await read(current(db.from('notes').update({deleted_at:new Date().toISOString()})).select()));
+    trash.unshift(row);
+    notes=notes.filter(n=>n.id!==row.id);
     edit(null);
     setView('list');
-    message('已删除。');
+    message('已移入回收站。');
   });
 };
 $('backup').onclick=()=>{
-  if(!confirm('导出当前列表中的全部已加载笔记，不含未保存修改。文件含私人内容，请妥善保管。'))return;
+  if(!confirm('导出全部正常笔记的标题和正文，不含文件夹、附件、历史、回收站和草稿。文件含私人内容，请妥善保管。'))return;
   const blob=new Blob([JSON.stringify(notes.map(({title,body})=>({title,body})))],{type:'application/json'});
   if(blob.size>10000000) message("导出文件大于 10 MB，请分拆为多个 JSON 数组后导入。");
   const a=document.createElement('a');
@@ -408,6 +415,15 @@ $('file').onchange=()=>run(async()=>{
   const file=$('file').files[0];
   $('file').value='';
   if(!file||file.size>10000000)fail('请选择 10 MB 以内的 JSON 备份。');
+  if (/\.md$/i.test(file.name)) {
+    const body=await file.text();
+    if(body.length>100000)fail('Markdown 正文过长');
+    edit(null);setView('detail');
+    $('title').value=file.name.slice(0,-3).slice(0,160);
+    $('body').value=body;
+    changed();
+    return;
+  }
   let rows;
   try{rows=JSON.parse(await file.text())}catch{fail('无效的 JSON 文件。')}
   if(!Array.isArray(rows)||!rows.length||!rows.every(n=>typeof n?.title==='string'&&n.title.trim()&&n.title.length<=160&&typeof n.body==='string'&&n.body.length<=100000))fail('备份为空或格式错误。');
@@ -417,6 +433,7 @@ $('file').onchange=()=>run(async()=>{
   try{await load()}catch{fail('导入已完成，请刷新查看，不要重复导入。')}
   message('导入完成。');
 });
+initWorkspace();
 clear();
 run(async()=>{
   if((await db.auth.getSession()).data.session)await enter();
