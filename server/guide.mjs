@@ -21,7 +21,7 @@ export async function serveGuide(request, env, send = (url, options) => globalTh
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
     const result = await send(authUrl, {
-      headers: {authorization, apikey}, redirect: 'error',
+      headers: {authorization, apikey}, redirect: 'manual',
       signal: controller.signal
     });
     if (!result.ok) {
