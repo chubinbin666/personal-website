@@ -280,7 +280,7 @@ function initTools(){
   $('undo').onclick=()=>stepEdit(-1);$('redo').onclick=()=>stepEdit(1);
   $('find').onclick=searchBody;
   document.addEventListener('keydown',e=>{
-    if($('desk').hidden||document.querySelector('dialog[open]')||!e.target.closest('article')||!(e.ctrlKey||e.metaKey))return;
+    if(locked(active)||$('desk').hidden||document.querySelector('dialog[open]')||!e.target.closest('article')||!(e.ctrlKey||e.metaKey))return;
     const k=e.key.toLowerCase();
     if(k==='z'||k==='y'){e.preventDefault();stepEdit(k==='y'||e.shiftKey?1:-1);}
     if(k==='f'){e.preventDefault();searchBody();}
@@ -358,6 +358,8 @@ function libraryItem(b,item,folder){
   const menu=()=>{
     if(!item.id)return;
     const box=panel(folder?item.name:item.title);
+    box.append(button(folder?'文件夹外观':'图标与封面',()=>customize(item,folder)));
+    if(folder)box.append(button('在此目录搜索',()=>{folderScope=item.id;scopeOnly=true;closePanel();render();$('search').focus();}));
     box.append(button('移动到…',()=>pickTarget([item.id],folder)));
     if(folder){
       for(const [label,id] of [['新建子文件夹','folder-create'],['重命名','folder-rename'],['删除文件夹','folder-delete']]){

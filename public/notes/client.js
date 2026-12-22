@@ -10,6 +10,10 @@ let notes=[], active=null, dirty=false, busy=false, user=null;
 const message = text => $('msg').textContent=text;
 window.addEventListener("pageshow", e => { if(e.persisted) location.reload(); });
 const discard = async () => {
+  if($('side-note').dataset.dirty==='yes'){
+    if(!await ask('右栏有未保存的修改，放弃后继续？'))return false;
+    clearSide();
+  }
   if (saving) {message('正在保存，请稍候。');return false;}
   if (!dirty) return true;
   if (!await ask('离开当前编辑？未保存内容仅在本机草稿写入成功时可恢复。')) return false;
@@ -17,6 +21,7 @@ const discard = async () => {
   return true;
 };
 function clear() {
+  queuedHere.clear();clearSide();$('suggest').replaceChildren();
   document.querySelector('#decision[open]')?.close();
   bulkMode=false;chosenNotes.clear();trail=[];cursor=-1;
   resetWorkspace();
@@ -45,6 +50,8 @@ function setView(view) {
   if (mobileLayout.matches) window.scrollTo(0,view==='detail'?0:listScroll);
 }
 function edit(note) {
+  $('suggest').hidden=true;
+  if(note&&note.id===$('side-note').dataset.id)clearSide();
   closeExtras();
   switchDraft();
   $('source').setAttribute('aria-pressed','false');
@@ -67,10 +74,11 @@ function edit(note) {
   $('body').hidden=false;
   $('format').hidden=false;
   $('mode').textContent='预览';
-  buildEditor();rememberEdit(true);
+  buildEditor();guardEditor();rememberEdit(true);
   render();
 }
 function render() {
+  setupHub();
   $('batch').textContent=bulkMode?'取消 · '+chosenNotes.size:'多选';
   $('bulk-move').hidden=$('bulk-delete').hidden=!bulkMode;
   showLinks();
@@ -120,18 +128,22 @@ function renderFolders() {
     b.style.paddingLeft=(14+depth*15)+'px';
     b.setAttribute('aria-current',String(active?.id===note.id));
     const title=node('span',note.title);
+    const card=prefs.cards[note.id];
+    if(card?.icon||locked(note))b.dataset.icon=(locked(note)?'🔒 ': '')+(card?.icon||'');
     highlight(title,term);b.append(title);
     if(term){
-      const i=note.body.toLowerCase().indexOf(term);
+      const i=locked(note)?-1:note.body.toLowerCase().indexOf(term);
       const snippet=node('span',i<0?folderName(note.folder_id):note.body.slice(Math.max(0,i-12),i+55));
       snippet.className='summary';highlight(snippet,term);b.append(snippet);
     }
     return b;
   }
   if(term){
-    for(const n of notes)if((n.title+' '+n.body).toLowerCase().includes(term))list.append(entry(n,0));
+    const ids=scopeOnly?descendants(folderScope):null;
+    for(const n of sortedNotes())if((!ids||ids.has(n.folder_id||''))&&(n.title+' '+(locked(n)?'':n.body)).toLowerCase().includes(term))list.append(entry(n,0));
     if(!list.childElementCount)list.textContent='没有匹配的笔记';
   }
+  const ordered=sortedNotes();
   function branch(folder){
     const depth=folder.depth||1;
     const folded=collapsed.has(folder.id);
@@ -146,13 +158,15 @@ function renderFolders() {
     b.setAttribute('aria-expanded',String(!folded));
     b.setAttribute('aria-current',String(folderScope===folder.id));
     libraryItem(b,folder,true);
+    const icon=prefs.icons[folder.id];
+    if(icon){b.style.borderLeft='4px solid '+icon.color;b.textContent=(icon.icon||'')+' '+folder.name;}
     const group=folder.id?descendants(folder.id):new Set(['']);
     b.dataset.count=notes.filter(n=>group.has(n.folder_id||'')).length;
     tree.append(b);
     if(folded)return;
     const count=tree.childElementCount;
     if(folder.id)folders.filter(f=>f.parent_id===folder.id).forEach(branch);
-    for(const n of notes)if((n.folder_id||'')===folder.id)tree.append(entry(n,depth));
+    for(const n of ordered)if((n.folder_id||'')===folder.id)tree.append(entry(n,depth));
     if(count===tree.childElementCount){
       const empty=node('div','暂无笔记');empty.style.marginLeft=(30+depth*15)+'px';tree.append(empty);
     }
@@ -474,6 +488,7 @@ $('file').onchange=()=>run(async()=>{
   try{await load()}catch{fail('导入已完成，请刷新查看，不要重复导入。')}
   message('导入完成。');
 });
+initHub();
 initMobile();
 initTools();
 initWorkspace();

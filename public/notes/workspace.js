@@ -17,14 +17,17 @@ function resetWorkspace(){
 }
 function scheduleSave(){
   clearTimeout(timer);
-  if(!user)return;
+  if(!user||locked(active))return;
   try{
-    localStorage.setItem(draftPrefix()+draftId,JSON.stringify({...fields(),id:active?.id,revision:active?.revision,time:Date.now()}));
+    localStorage.setItem(draftPrefix()+draftId,JSON.stringify({...fields(),id:active?.id,revision:active?.revision,pending:!navigator.onLine&&!blocked,time:Date.now()}));
+    if(!navigator.onLine&&!blocked)queuedHere.add(draftPrefix()+draftId);
     $('state').textContent='本机草稿';
   }catch{message('本机草稿写入失败，请及时保存到云端。');}
   if(!blocked && !composing && fields().title)timer=setTimeout(()=>saveNote(true),3000);
 }
 async function saveNote(auto){
+  if(locked(active))return;
+  if(!navigator.onLine&&user!=='demo'){scheduleSave();clearTimeout(timer);if($('state').textContent==='本机草稿')$('state').textContent='离线草稿';return;}
   if(!user || busy || saving || (auto && (!dirty || blocked || composing)))return;
   clearTimeout(timer);
   if(fields().body.length>100000)return message('正文超过 10 万字，无法保存，请拆分。');
@@ -34,6 +37,7 @@ async function saveNote(auto){
   $('state').textContent='正在保存…';
   try{
     const table=db.from('notes');
+    queuedHere.delete(key);
     const query=active?current(table.update(row)):table.insert(row);
     const saved=check(await read(query.select()));
     if(token!==generation)return;
@@ -47,7 +51,7 @@ async function saveNote(auto){
     try{localStorage.removeItem(key);}catch{}
     $('state').dataset.dirty='false';
     $('state').textContent='已保存';
-    message('已保存到云端。');
+    message('已保存到云端。');autoBackup();
   }catch(e){
     if(token!==generation)return;
     blocked=true;
@@ -87,6 +91,7 @@ function insert(text){
   box.focus();changed();buildEditor(box.selectionStart);
 }
 async function restoreText(row,target){
+  if(locked(row)||locked(target)){closePanel();message('受保护笔记不支持直接恢复到明文编辑区。');return;}
   if(!await discard())return;
   closePanel();edit(target);setView('detail');
   $('title').value=row.title;
@@ -120,6 +125,7 @@ async function versions(){
     for(const row of rows){
       const item=node('details');
       item.append(node('summary',row.title+' · '+new Date(row.updated_at).toLocaleString()),node('pre',row.body),button('恢复到编辑区',()=>restoreText(row,active)));
+      item.append(button('对比当前',()=>versionDiff(row)));
       box.append(item);
     }
   }catch{box.append('历史版本读取失败');}

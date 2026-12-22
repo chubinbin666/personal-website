@@ -72,6 +72,9 @@ body{--paper:#fff}
 </style>
 <link rel="stylesheet" href="appearance.css">
 <link rel="stylesheet" href="workspace.css">
+<link rel="stylesheet" href="hub.css">
+<link rel="manifest" href="notes.webmanifest">
+<meta name="theme-color" content="#21443d">
 <canvas id="wall" aria-hidden="true"></canvas>
 <header><div class="wrap"><a href="../">← CBB Home</a><b>个人笔记</b><details id="appearance" hidden>
 <summary>外观</summary>
@@ -113,7 +116,7 @@ body{--paper:#fff}
 <aside id="library">
 <div class="row"><h2>我的笔记</h2><button class="primary" id="add">＋ 新建</button></div>
 <input type="search" id="search" placeholder="全局搜索笔记" aria-label="全局搜索">
-<div class="row" id="batchbar"><button id="batch">多选</button><button id="bulk-move" hidden>移动</button><button id="bulk-delete" hidden>回收</button></div><div id="list"></div>
+<div class="row" id="batchbar"><button id="organize">整理</button><button id="batch">多选</button><button id="bulk-move" hidden>移动</button><button id="bulk-delete" hidden>回收</button></div><div id="list"></div>
 <details id="folders" open>
 <summary>全部笔记</summary>
 <small id="tap-hint">双击打开笔记，长按管理笔记或文件夹</small>
@@ -124,11 +127,13 @@ body{--paper:#fff}
 <div class="row"><button id="trash">回收站</button><button id="reload">刷新</button><details class="menu" id="list-menu"><summary>更多</summary><button id="backup">导出</button><button id="restore">导入</button></details></div>
 <input hidden id="file" type="file" accept=".json,.md">
 </aside>
-<article>
+<article><div id="open-tabs" hidden></div>
 <div class="row" id="note-head"><button id="back">‹ 目录</button><button id="toggle-dir" aria-expanded="true">◧ 目录</button><b id="state" role="status">新笔记</b><details id="outline"><summary>文章目录</summary><nav id="outline-list" aria-label="文章目录"></nav></details><button id="mode">预览</button><button id="extras" aria-label="笔记选项" aria-expanded="false" aria-controls="actions">•••</button></div>
-<input id="title" maxlength="160" placeholder="笔记标题" aria-label="标题">
+<div id="cover" hidden></div><input id="title" maxlength="160" placeholder="笔记标题" aria-label="标题">
 <label for="folder-target">保存位置</label><select id="folder-target"></select>
+<div id="lock-notice" hidden>🔒 正文已加密 <button id="unlock">解锁编辑</button></div>
 <div class="row" id="actions">
+<button id="library-tools">笔记工具</button><button id="protect">密码保护</button>
 <select id="template" aria-label="插入模板"><option value="">插入模板</option><option>会议</option><option>学习</option><option>日记</option></select>
 <button id="find">查找替换</button><button id="history-btn">历史</button><button id="links">关联</button>
 <button id="md">Markdown</button><button id="pdf">打印 / PDF</button></div>
@@ -143,11 +148,11 @@ body{--paper:#fff}
 <button id="source" aria-pressed="false">源码</button><button id="sort">段落排序</button><input id="attachment" multiple hidden type="file">
 </div>
 <textarea id="body" maxlength="100000" placeholder="输入 / 选择命令，使用 #标签 和 [[笔记标题]]…" aria-label="正文"></textarea>
-<div id="blocks" hidden></div><div id="slash" hidden></div>
+<div id="suggest" hidden></div><div id="blocks" hidden></div><div id="slash" hidden></div>
 
 <div id="preview" hidden></div>
 <div class="row"><button id="save" class="primary">保存到云端</button><details class="menu" id="note-menu"><summary>更多</summary><button id="remove">删除</button></details></div>
-</article>
+</article><section id="side-note" hidden></section>
 </div>
 <dialog id="panel"><div class="row"><h2 id="panel-title"></h2><button id="close-panel">关闭</button></div><section id="choices"></section></dialog>
 </main>
@@ -159,5 +164,6 @@ body{--paper:#fff}
 <script src="blocks.js"></script>
 <script src="mobile.js"></script>
 <script src="tools.js"></script>
+<script src="hub.js"></script><script src="safety.js"></script>
 <script src="client.js"></script>
 </html>

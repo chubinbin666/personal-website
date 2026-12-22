@@ -1,5 +1,5 @@
 function displayNote(note){
-  edit(note);
+  edit(note);rememberOpen(note);
   setView('detail');
   if(mobileLayout.matches){
     $('mode').click();
