@@ -36,6 +36,11 @@ async function openGuide() {
   if (revision !== current) return;
   if (response.status === 403) return message('当前账号无权查看，请退出后切换账号。');
   if (response.status === 401) return message('登录已失效，请退出后重新登录。');
+  if (response.status === 503) {
+    const {code} = await response.json().catch(() => ({}));
+    if (code === 'guide_config_missing') return message('指南权限配置未加载（G01）。');
+    if (code === 'auth_unavailable') return message('指南服务暂时无法连接身份验证（G02）。');
+  }
   if (!response.ok) throw Error();
   const {html} = await response.json();
   if (revision !== current || !loginStorage.getItem(sessionKey)) return;

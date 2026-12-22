@@ -21,10 +21,13 @@ for (const [token,status] of [[null,401],['invalid',401],['offline',503],['other
   assert.equal(response.status,status);
   assert.match(response.headers.get('Cache-Control'),/no-store/);
   const body = await response.text();
-  if (status !== 200) assert.equal(body,'');
+  if (status === 503) assert.deepEqual(JSON.parse(body),{code:'auth_unavailable'});
+  else if (status !== 200) assert.equal(body,'');
   else assert.match(body,/愿望达成后的感恩话术/);
 }
-assert.equal((await serveGuide(request('owner'),{},auth)).status,503);
+const missing = await serveGuide(request('owner'),{},auth);
+assert.equal(missing.status,503);
+assert.deepEqual(await missing.json(),{code:'guide_config_missing'});
 assert.equal((await worker.fetch(request(),env)).status,401);
 assert.equal((await onRequest({request:request(),env})).status,401);
 assert.equal((await worker.fetch(new Request('http://localhost/notes/'),
