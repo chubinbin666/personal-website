@@ -4,7 +4,7 @@
 
 ## 1. 接手顺序
 
-1. 阅读 README.md、本文件、docs/PROJECT_CONTEXT.md、REQUIREMENTS.md、ARCHITECTURE.md、PROGRESS.md、DECISIONS.md。
+1. 先读本文件、[交接入口](docs/HANDOVER.md) 和 [当前状态](docs/PROGRESS.md)。按任务查看 README、架构与对应模块源码。需要了解需求或历史取舍时再读 PROJECT_CONTEXT、REQUIREMENTS、DECISIONS 和相关历史。
 2. 按任务补读 DATABASE.md、UI_DESIGN.md、DEPLOYMENT.md、SECURITY.md、ROADMAP.md、CHANGELOG.md。
 3. 查看当前分支/提交、工作区状态以及相关现有代码与测试。不要假定仓库文档列出的路径已经存在；状态以实际读取和运行结果为准。
 4. 对照当前需求、代码与已验收行为，明确本次范围、风险、缺失条件和验收方式。若有冲突或依赖不明，先询问用户；不把猜测写成事实。

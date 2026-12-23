@@ -10,6 +10,8 @@ required += [f"docs/{name}.md" for name in (
     "ARCHITECTURE", "DATABASE", "DECISIONS", "DEPLOYMENT", "PROGRESS",
     "PROJECT_CONTEXT", "REQUIREMENTS", "ROADMAP", "SECURITY", "UI_DESIGN",
 )]
+required += ["docs/HANDOVER.md", "docs/COST.md", "docs/modules/NOTES.md", "docs/modules/PUBLIC.md"]
+required = sorted(set(required) | {str(p.relative_to(root)) for p in (root / "docs").rglob("*.md")})
 links = 0
 for name in required:
     source = root / name
