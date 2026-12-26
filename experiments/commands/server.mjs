@@ -3,17 +3,47 @@ import {readFileSync} from 'node:fs'
 import {createService} from './service.mjs'
 import {randomUUID} from 'node:crypto'
 
-const run = createService()
+import {gateway} from './gateway.mjs'
+import {install,release} from './installation.mjs'
+import {startTravel} from './travel-site.mjs'
+const run = gateway(createService())
+let origin, current=null, previous=null, disabled=false
+async function dispatch(input) {
+  switch(input?.action) {
+    case 'catalog': break
+    case 'inspect': return install(current,input.candidate,origin)
+    case 'install': {
+      const next=install(current,input.candidate,origin)
+      const before=current
+      const response=await fetch(next.entry,{signal:AbortSignal.timeout(2500),redirect:'error'})
+      if (!response.ok || before!==current) throw Error('release unavailable')
+      await response.body.cancel()
+      if (before!==current) throw Error('version changed')
+      previous=current
+      current=next
+      disabled=false
+      break
+    }
+    case 'rollback':
+      if(!previous)throw Error('no release')
+      current=previous
+      previous=null
+      break
+    case 'toggle': disabled=!disabled; break
+    default: return run(actor,input)
+  }
+  return {current,previous,disabled,samples:['1.0.0','1.1.0'].map(v=>release(origin,v))}
+}
 const session = randomUUID()
-const actor = {id:'local-demo', apps:['notes','travel']}
-const html = readFileSync(new URL('./index.html',import.meta.url))
+const actor = {id:'local-demo', apps:['notes','travel'],tools:['catalog.lookup']}
+const html = readFileSync(new URL('./index.html',import.meta.url),'utf8').replace('/*INSTALL*/',()=>readFileSync(new URL('./install-ui.js',import.meta.url),'utf8'))
 const server = createServer(async (req,res) => {
   const host = '127.0.0.1:'+server.address().port
   res.setHeader('Cache-Control','no-store')
   res.setHeader('X-Frame-Options','DENY')
   if(req.headers.host !== host) return res.writeHead(403).end()
   if(['/','/ai/'].includes(req.url) && req.method==='GET'){
-    return res.writeHead(200,{'Content-Type':'text/html;charset=utf-8','Set-Cookie':'lab='+session+'; Path=/; HttpOnly; SameSite=Strict'}).end(html)
+    return res.writeHead(200,{'Content-Type':'text/html;charset=utf-8','Set-Cookie':'lab='+session+'; Path=/commands; HttpOnly; SameSite=Strict'}).end(html)
   }
   if(req.method!=='POST'||req.url!=='/commands') return res.writeHead(404).end()
   if(req.headers.origin!=='http://'+host || !req.headers.cookie?.split('; ').includes('lab='+session))
@@ -26,9 +56,16 @@ const server = createServer(async (req,res) => {
       data+=chunk
       if(data.length>32000) return res.writeHead(413).end()
     }
-    res.end(JSON.stringify(run(actor,JSON.parse(data))))
+    res.end(JSON.stringify(await dispatch(JSON.parse(data))))
   } catch(err){
     res.writeHead(err.status||400).end(JSON.stringify({error:err.status?err.message:'处理失败，请核对请求'}))
   }
 })
-server.listen(Number(process.env.PORT||8789),'127.0.0.1',()=>console.log('http://127.0.0.1:'+server.address().port))
+server.listen(Number(process.env.PORT||8789),'127.0.0.1',()=>{
+  const home='http://127.0.0.1:'+server.address().port
+  const child=startTravel(home)
+  child.on('listening',()=>{
+    origin='http://127.0.0.1:'+child.address().port
+    console.log(home)
+  })
+})
