@@ -1,3 +1,4 @@
+import {center} from './model-center.mjs'
 import {conversations} from './chat.mjs'
 import {initial,types,names,icons,validate,resolve,run,active,importConfig,check,safeUrl} from './state.mjs'
 import {parseSkill} from './templates.mjs'
@@ -83,6 +84,14 @@ function render(){
   }
   if(frame)frame.hidden=!opened
   $('view').hidden=!!opened
+  if(page==='models'&&lab){
+    const el=document.createElement('section')
+    el.className='panel'
+    el.id='liveModels'
+    el.textContent='正在加载对话模型…'
+    $('view').querySelector('h1').parentElement.after(el)
+    center(el,{e,show,say,open:id=>chats.withModel(id)}).catch(()=>el.textContent='读取失败，请检查本机服务。')
+  }
 }
 function art(){
   let paths=''
@@ -128,7 +137,7 @@ function view(){
     if(!app.local)return '<h1>'+e(app.name)+'</h1>'+info('独立站点 · 未授权读取或修改数据')+'<a href="'+e(safeUrl(app.url))+'" target="_blank" rel="noopener noreferrer">打开 '+e(new URL(app.url).hostname)+' ↗</a>'
     return row('<h1>'+app.name+'</h1>',B('生成草稿','demo',app.id,'Sparkles','primary'))+info(app.id==='travel'?'内置老君山示例 · 路线未经核实，不可导航。':'当前为轻量笔记归档。')+records(app.id)
   }
-  const tips=['选择一个智能体，在顶部直接使用。保存前需确认。','导入或编辑 SKILL.md 文本模板。输入 / 可临时切换。','示例库在浏览器离线运行。外部连接仅保存无凭据配置，不发起请求。','离线规则可直接试用。外部模型只登记地址与预算，未连接服务，不产生费用。','可导入清单或登记独立网站。外部网站在新标签打开，应用更新后可回退。']
+  const tips=['选择一个智能体，在顶部直接使用。保存前需确认。','导入或编辑 SKILL.md 文本模板。输入 / 可临时切换。','示例库在浏览器离线运行。外部连接仅保存无凭据配置，不发起请求。','以下为智能体配置草稿。新建仅登记地址和预算，不会向此地址发送请求。','可导入清单或登记独立网站。外部网站在新标签打开，应用更新后可回退。']
   return row('<h1>'+label(page)+'</h1>',flex((['skills','tools','apps'].includes(page)?B('导入','import','','Upload'):'')+B(page==='apps'?'安装应用':'新建','new',page,'Plus','primary')))+info(tips[types.indexOf(page)])+'<div class=grid>'+s[page].map(card).join('')+'</div>'
 }
 function records(app){

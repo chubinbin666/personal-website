@@ -1,3 +1,4 @@
+import {nameOf,selectable} from './model-center.mjs'
 import {format,sample,readAnswer} from './output.mjs'
 import {blank,create,close,activate,current,search,append,context,help,guideFor} from './chat-store.mjs'
 import {check,run,active} from './state.mjs'
@@ -130,7 +131,7 @@ export function conversations(api){
     const body=t.messages.map((m,i)=>'<div class="msg '+m.role+'">'+(m.role==='assistant'?star:'')+'<div class=bubble>'+(m.stream?format(m.text,e):e(m.text))+(m.source?note(m.source):'')+'<div>'+buttons(m,i)+'</div></div></div>').join('')
     const agent=s.agents.find(x=>x.id===t.agent)?.name||(t.agent==='auto'?'自动选择':'绑定失效')
     const external=t.model.startsWith('api:')||t.model==='demo'
-    const model=t.model==='demo'?'模拟流式':t.model.startsWith('api:')?t.model.slice(4):s.models.find(x=>x.id===t.model)?.name||'模型失效'
+    const model=t.model==='demo'?'模拟流式':t.model.startsWith('api:')?nameOf(t.model.slice(4)):s.models.find(x=>x.id===t.model)?.name||'模型失效'
     const name=s.skills.find(x=>x.id===t.skill)?.name||'技能'
     const groups=['今天','昨天','更早']
     const rows=groups.map((label,j)=>{
@@ -217,7 +218,8 @@ export function conversations(api){
     let code
     if(cloud){
       if(!lab)throw Error('此站未接通模型')
-      if(!confirm('将向 '+model+' 发送本条问题和本会话最近 '+history.length+' 条通用问答，可能产生费用。继续？'))return
+      check(selectable(model),'此模型已隐藏，请切换模型或在管理中心恢复')
+      if(!confirm('将向 '+nameOf(model)+'（'+model+'）发送本条问题和本会话最近 '+history.length+' 条通用问答，可能产生费用。继续？'))return
       code=prompt('输入本机实验临时口令，请勿填写 API 密钥')
       if(!code)return
     }
@@ -316,10 +318,10 @@ export function conversations(api){
             const response=await fetch('/commands',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'modelList'})})
             check(response.ok,'读取服务端模型失败')
             const {models,remaining}=await response.json()
-            choices.push(...models.map(name=>({id:'api:'+name,name})))
+            choices.push(...models.filter(selectable).map(name=>({id:'api:'+name,name:nameOf(name)})))
             if(models.length)status='服务端已配置 '+models.length+' 个模型，本次进程剩余 '+remaining+' 次。实际连通性以发送结果为准。'
           }
-          return show('会话模型',note(status)+'<label>模型<select name=model>'+opts(choices,t.model)+'</select></label><label><input type=checkbox name=default style="width:auto"> 设为新对话默认模型</label>'+note('通用问答仅发送当前会话最近 12 条通用消息，包含之前所选模型的回答。不会调用工具或写入应用。'),fd=>{
+          return show('会话模型',note(status)+btn('jump','模型管理','Cpu','models')+'<label>模型<select name=model>'+opts(choices,t.model)+'</select></label><label><input type=checkbox name=default style="width:auto"> 设为新对话默认模型</label>'+note('通用问答仅发送当前会话最近 12 条通用消息，包含之前所选模型的回答。不会调用工具或写入应用。'),fd=>{
             t.model=fd.get('model')
             if(fd.has('default'))db.defaultModel=t.model
             save();modal.close();paint()
@@ -362,5 +364,5 @@ export function conversations(api){
     const b=event.target.closest('[data-chat]')
     if(b)handle(b.dataset.chat,b.dataset.value)
   })
-  return {open,hide,newThread:()=>open(fresh().id),send(q){open(null,true);return handle('ask',q)}}
+  return {open,hide,withModel(id){const t=fresh();t.model='api:'+id;open(t.id)},newThread:()=>open(fresh().id),send(q){open(null,true);return handle('ask',q)}}
 }

@@ -1,4 +1,5 @@
-import {models,streamAnswer} from './stream.mjs'
+import {available,discover,ledger} from './registry.mjs'
+import {streamAnswer} from './stream.mjs'
 // No automatic external calls. Only /ai and /feishu cross a trust boundary.
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
@@ -50,20 +51,27 @@ export async function feishuSearch(term){
 export function connectors(env=process.env,model=responsesPlanner(env.LAB_MODEL,env.LAB_MODEL_KEY),search=feishuSearch,send=fetch) {
   const enabled={ai:!!(env.LAB_MODEL && env.LAB_MODEL_KEY),
     feishu:!!(env.LAB_LARK_CLI&&env.LAB_LARK_APP_ID&&env.LAB_LARK_SECRET&&env.LAB_LARK_UAT)}
-  const code=enabled.ai||enabled.feishu?randomUUID():null
+  const usage=ledger()
+  const code=enabled.ai||enabled.feishu||env.LAB_DEEPSEEK_KEY?randomUUID():null
   let remaining=3
   return {code,enabled,async route(input,local,signal){
-    if(input?.action==='modelList')return {models:models(env),remaining}
+    if(input?.action==='modelReport')return {models:available(env),remaining,usage:usage.report(),
+      providers:[...(env.LAB_MODEL_KEY?['OpenAI']:[]),...(env.LAB_DEEPSEEK_KEY?['DeepSeek']:[])]}
+    if(input?.action==='discover'){
+      if(!code||input.accessCode!==code||input.approved!==true)reject(403,'未授权连接测试')
+      try{return {ids:await discover(env,input.provider,send)}}catch{reject(502,'无法读取模型列表，请核对服务端密钥和网络')}
+    }
+    if(input?.action==='modelList')return {models:available(env),remaining}
     if(input?.action==='chat'||input?.action==='stream'){
-      if(input.action==='stream'&&!models(env).includes(input.model))reject(403,'模型未列入服务端许可清单')
-      if(!enabled.ai || !code || input.accessCode!==code || input.approved!==true)reject(403,'通用模型未配置或未授权')
+      if(input.action==='stream'&&!available(env).includes(input.model))reject(403,'模型未列入服务端许可清单')
+      if((input.action==='chat'&&!enabled.ai) || !code || input.accessCode!==code || input.approved!==true)reject(403,'通用模型未配置或未授权')
       const {history,command}=input
       if(!Array.isArray(history)||history.length>12||typeof command!=='string'||!command.trim()||command.length>3000||
         history.some(m=>!m||!['user','assistant'].includes(m.role)||typeof m.content!=='string'||m.content.length>8000))
         reject(422,'请检查消息格式和长度')
       if(remaining<=0)reject(429,'本进程试用额度已用完')
       remaining--
-      if(input.action==='stream')return streamAnswer(env,input,signal,send)
+      if(input.action==='stream')return usage.track(input.model,streamAnswer(env,input,signal,send))
       try{
         const response=await send('https://api.openai.com/v1/responses',{
           method:'POST',redirect:'error',signal:AbortSignal.timeout(25000),
