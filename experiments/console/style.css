@@ -80,3 +80,8 @@ article{padding:19px 4% 60px}.hero{padding:22px}.hero h1{font-size:23px}.hero>sv
 }
 iframe#notes{position:fixed;top:68px;left:var(--rail);width:calc(100% - var(--rail))}@media(max-width:800px){iframe#notes{left:0;width:100%}.compact aside span,.compact aside small{display:inline}}
 #notice{pointer-events:none}.hero>svg{mask-image:linear-gradient(90deg,transparent,#000 25%)}
+.skillFilters{display:grid;grid-template-columns:1fr minmax(104px,25%);gap:10px;margin-bottom:16px}
+#modal fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0}
+#modal fieldset label{display:flex;align-items:center;gap:8px}
+#modal details{padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#modal summary{cursor:pointer}
