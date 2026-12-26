@@ -1,6 +1,6 @@
 # personal-website · 个人数字工作台
 
-**接手入口 · 个人 AI 智能体平台**  从现有 CBB Home 逐步扩展。先读 [协作规则](AGENTS.md)、[当前交接](docs/PROGRESS.md)、[需求与验收](docs/REQUIREMENTS.md) 和 [决策](docs/DECISIONS.md)。代码仓库公开，禁止提交私人内容。
+**接手入口 · 个人 AI 智能体平台**  从现有 CBB Home 逐步扩展。先读 [协作规则](AGENTS.md)、[当前交接](docs/PROGRESS.md)、[需求与验收](docs/REQUIREMENTS.md) 和 [决策](docs/DECISIONS.md)。代码仓库已设为私有，仅授权客户端可访问，禁止提交私人内容。
 
 已发布的 CBB Home 的首页和登录方案见 [交互设计](docs/UI_DESIGN.md) 与 [笔记说明](docs/NOTES.md)。
 
