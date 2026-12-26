@@ -19,7 +19,7 @@ export function createService(apps = registry, clock = Date.now) {
     id TEXT PRIMARY KEY, owner TEXT, app TEXT, title TEXT, body TEXT,
     draft TEXT UNIQUE, request TEXT, revision INTEGER, UNIQUE(owner, app, request));`)
 
-  function execute(actor, input) {
+  function execute(actor, input, enrich) {
     check(actor?.id, 401, '请先登录')
     check(input && typeof input === 'object', 422, '请求格式错误')
     const { action, id, revision, token, request, title, body } = input
@@ -37,6 +37,7 @@ export function createService(apps = registry, clock = Date.now) {
         if (!match) continue
         check(allowed(name), 403, '无应用权限')
         const data = adapter.build(match[1])
+        if (enrich) data.body = enrich(name,data.body)
         check(valid(data.title, 100) && valid(data.body, 8000), 422, '标题或正文无效')
         const key = randomUUID()
         db.prepare("INSERT INTO drafts VALUES(?,?,?,?,?,1,?,?,'preview')")

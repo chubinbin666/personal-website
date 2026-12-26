@@ -15,6 +15,15 @@ small,label{color:#68778f}section,aside{background:white;padding:24px;border:1px
 </style>
 <header><b>CBB Home</b><form><input aria-label="顶部指令" placeholder="写笔记，或生成老君山攻略…" maxlength="4000" required><button class="primary">发送</button></form><small>本地实验 · 仅用示例资料</small></header>
 <main><nav><button data-q="笔记：周末计划：周六带相机去散步">试写笔记</button><button data-q="增加一份老君山旅游攻略">老君山攻略</button><button data-q="查询老君山行前资料">查询 MCP</button></nav>
+<section style="margin-top:16px;padding:14px">
+<nav><strong>旅行示例库</strong><small id="accessState"></small>
+<button id="http">授权 HTTP 只读</button><button id="stdio">授权 stdio 只读</button><button id="off">撤销授权</button></nav>
+<label><input style="width:auto" type="checkbox" id="enhance"> 生成攻略时使用技能 <b id="skillName"></b>，附上行前资料</label>
+<details><summary>管理旅行 Skill</summary>
+<small>仅解析文本模板。首部依次填写 ---、name: 英文名、description: 说明、---（每项单独一行）。正文保留 {{route}} 和 {{checklist}} 各一次。</small>
+<input type="file" id="skillFile" accept=".md" aria-label="导入技能">
+<pre id="skillPreview" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+<button id="enableSkill" hidden>确认启用</button><button id="resetSkill">恢复内置技能</button></details></section>
 <p role="status" id="message"></p>
 <div class="grid"><aside><h2>已归档</h2><div id="list"></div></aside>
 <section><div id="result">在顶部输入一句话，先预览，再决定是否归档。</div>
@@ -41,11 +50,11 @@ async function call(action,data={}){
   if(!response.ok)throw Error(value.error)
   return value
 }
-async function guard(fn){
+async function guard(fn, saving=false){
   if(busy)return
   busy=true
   document.querySelectorAll('button,input,textarea').forEach(el=>el.disabled=true)
-  try{await fn()}catch(error){say(error.message+' · 未确认保存结果，请重试或刷新核对。')}
+  try{await fn()}catch(error){say(error.message+(saving?' · 请重试或刷新核对保存结果。':''))}
   finally{
     busy=false
     document.querySelectorAll('button,input,textarea').forEach(el=>el.disabled=false)
@@ -90,7 +99,8 @@ form.onsubmit=event=>{
   if(draft)return say('当前草稿仍在，请先保存或取消。')
   guard(async()=>{
     say('正在处理…')
-    const response=await call('draft',{command:input.value})
+    const skill=$('enhance').checked && /老君山.*(攻略|路线)/.test(input.value) ? 'travel' : null
+    const response=await call('draft',{command:input.value,skill})
     if(response.state==='answer'){
       show({title:response.source,body:response.text})
       say('已查询本地 MCP · 未写入记录')
@@ -110,8 +120,41 @@ $('commit').onclick=()=>guard(async()=>{
   show(row)
   say('已保存到 '+row.destination)
   await refresh()
+},true)
+function settings(data){
+  $('accessState').textContent=data.mode==='off'?'未授权':data.mode+' · 已授权只读'
+  $('skillName').textContent=data.skill
+}
+for(const mode of ['off','http','stdio']){
+  $(mode).onclick=()=>guard(async()=>{
+    settings(await call('access',{mode}))
+    say(mode==='off'?'已停止新查询，已生成的草稿仍保留。':'已授权本机示例库。')
+  })
+}
+let source=null
+$('skillFile').onchange=()=>guard(async()=>{
+  $('enableSkill').hidden=true
+  $('skillPreview').textContent=''
+  const file=$('skillFile').files[0]
+  if(!file)return
+  if(file.size>12000)throw Error('文件过大')
+  source=await file.text()
+  const parsed=await call('inspectSkill',{source})
+  $('skillPreview').textContent=[parsed.name,parsed.description,parsed.template].join('\n')
+  $('enableSkill').hidden=false
 })
+for(const id of ['enableSkill','resetSkill']){
+  $(id).onclick=()=>guard(async()=>{
+    settings(await call('useSkill',{source:id==='resetSkill'?null:source}))
+    $('enableSkill').hidden=true
+    $('skillPreview').textContent=''
+    $('skillFile').value=''
+    $('enhance').checked=true
+    say('已更新技能，下一次生成攻略时使用。')
+  })
+}
 guard(async()=>{
+  settings(await call('settings'))
   await refresh()
   const id=sessionStorage.labDraft
   if(!id)return

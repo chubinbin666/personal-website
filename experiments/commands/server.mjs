@@ -3,13 +3,27 @@ import {readFileSync} from 'node:fs'
 import {createService} from './service.mjs'
 import {randomUUID} from 'node:crypto'
 
+import {parseSkill,builtin} from './skills.mjs'
+import {httpPlanner} from './planner.mjs'
 import {gateway} from './gateway.mjs'
 import {install,release} from './installation.mjs'
 import {startTravel} from './travel-site.mjs'
-const run = gateway(createService())
+const planner = process.env.LAB_PLAN_PORT ? httpPlanner(Number(process.env.LAB_PLAN_PORT)) : undefined
+const run = gateway(createService(),planner)
 let origin, current=null, previous=null, disabled=false
 async function dispatch(input) {
   switch(input?.action) {
+    case 'access':
+      if(!['http','stdio','off'].includes(input.mode))throw Error('invalid mode')
+      actor.grantVersion++
+      actor.tools=input.mode==='off'?[]:['catalog.lookup']
+      actor.transport=input.mode
+      return access()
+    case 'settings': return access()
+    case 'inspectSkill': return parseSkill(input.source)
+    case 'useSkill':
+      actor.skill=input.source===null?builtin:parseSkill(input.source)
+      return access()
     case 'catalog': break
     case 'inspect': return install(current,input.candidate,origin)
     case 'install': {
@@ -35,7 +49,7 @@ async function dispatch(input) {
   return {current,previous,disabled,samples:['1.0.0','1.1.0'].map(v=>release(origin,v))}
 }
 const session = randomUUID()
-const actor = {id:'local-demo', apps:['notes','travel'],tools:['catalog.lookup']}
+const actor = {id:'local-demo', apps:['notes','travel'],tools:[],grantVersion:0,transport:'http',skill:builtin}
 const html = readFileSync(new URL('./index.html',import.meta.url),'utf8').replace('/*INSTALL*/',()=>readFileSync(new URL('./install-ui.js',import.meta.url),'utf8'))
 const server = createServer(async (req,res) => {
   const host = '127.0.0.1:'+server.address().port
@@ -69,3 +83,7 @@ server.listen(Number(process.env.PORT||8789),'127.0.0.1',()=>{
     console.log(home)
   })
 })
+
+function access(){
+  return {mode:actor.tools.length?actor.transport:'off',skill:actor.skill.name}
+}
