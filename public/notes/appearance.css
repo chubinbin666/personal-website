@@ -1,0 +1,25 @@
+#palette{width:min(300px,92vw);max-height:calc(100dvh - 90px);overflow:auto;overscroll-behavior:contain;font-size:14px}
+#palette label{margin:0;padding:4px 0;background:none;box-shadow:none;color:inherit;gap:8px;white-space:nowrap;min-height:40px}
+#palette input{margin:4px 0;height:34px;min-width:0}
+#palette input[type=checkbox]{width:18px;height:18px;flex:none}
+#palette select{margin-left:auto;font:inherit;padding:4px}
+#palette output{min-width:42px;text-align:right}
+#scope-name{overflow:hidden;text-overflow:ellipsis}
+#palette hr{border:0;border-top:1px solid #8497ad55;margin:10px 0}
+#palette #photo{font-size:13px}
+#palette .row button{padding:6px 9px}
+#palette>button{color:inherit;font-size:14px}
+#wall{position:fixed;inset:-5%;width:110%;height:110%;object-fit:cover;pointer-events:none;z-index:-1}
+body.photo #desk :is(aside,article){background:color-mix(in srgb,var(--paper) 91%,transparent)}
+body.photo #msg:not(:empty){background:var(--paper);border-radius:10px}
+#body,#preview{font:var(--size,16px)/var(--leading,1.8) var(--face,system-ui)}
+body.night{color-scheme:dark;color:#e1ebf6}
+.night header,.night #palette,.night #appearance[open],.night #folder-target{background:#192535;color:#e1ebf6}
+.night :is(a,summary,.summary,#list time,#folder-current){color:#bcd3ed}
+.night :is(#msg,#remove){color:#ffbd99}
+.night :is(#list button[aria-current=true],#folder-tree button[aria-current=true],#format button,#preview pre,.menu[open],button:hover,#state){background:#30455e;color:#edf6ff}
+.night :is(input,textarea,#folders,#outline,#format button,header){border-color:#59697e}
+.night #palette input{background:#293649}
+.night #theme-info{background:#263e42;color:#ceebe4}
+@media(max-width:720px){#palette{position:fixed;top:68px;right:4vw}}
+#palette #finish-style{width:100%;background:#245ee8;color:white;margin-top:8px}

@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://wqfpfhxquviecghyklox.supabase.co; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob:; media-src blob:; connect-src https://wqfpfhxquviecghyklox.supabase.co; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>个人笔记 · CBB Home</title>
 <link rel="stylesheet" href="../style.css">
 <style>
@@ -26,15 +26,87 @@ aside,article{background:white;border-radius:18px;min-width:0;padding:20px}
 #list time{display:block;font-size:12px}
 #remove{color:#a33426}
 .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+#format{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#format button{border:1px solid #d5e0ed;border-radius:8px;background:#f3f7fd;color:#173952;min-height:40px}
+#preview pre{padding:12px;border-radius:8px;background:#f3f7fd;white-space:pre-wrap}
+#preview code{font-family:ui-monospace,monospace}
 #preview{white-space:pre-wrap;overflow-wrap:anywhere;min-height:35vh}
-@media(max-width:720px){#desk{display:block}#list{max-height:25vh}article{margin-top:12px}aside,article{padding:14px}}
+#folders{border:1px solid #d5e0ed;border-radius:10px;margin-top:8px}
+#folder-tree button{display:block;width:100%;text-align:left;overflow-wrap:anywhere}
+#folder-tree button[aria-current=true]{background:#dfebff}
+#folder-tree [data-depth="2"]{padding-inline-start:26px}
+#folder-tree [data-depth="3"]{padding-inline-start:40px}
+#folder-current{overflow-wrap:anywhere;color:#304565;font-size:14px}
+#folder-target{max-width:100%;display:block;padding:7px;font:inherit;margin:6px 0 10px}
+#list button b,.summary{display:block}
+.summary{color:#485870;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list time{color:#485870;margin-top:3px}
+#state{font-size:13px;background:#eef3fa;color:#304565;border-radius:10px;padding:6px 10px}
+#state[data-dirty=true]{background:#fff0d7;color:#744414}
+details summary{cursor:pointer;padding:8px;color:#214783}
+.menu[open]{background:#f1f6fc;border-radius:10px}
+#outline{border:1px solid #d5e0ed;border-radius:10px;margin:10px 0}
+#outline-list{display:block;width:100%;padding:4px;margin:0}
+#preview strong{display:inline;letter-spacing:normal;font-size:inherit}
+#outline-list button{text-align:left;display:block;width:100%;overflow-wrap:anywhere}
+#outline-list button[data-level="2"]{padding-left:24px}
+#outline-list button[data-level="3"]{padding-left:36px}
+#back{display:none}
+@media(max-width:720px){
+  #desk{display:block}
+  #desk:not([data-view=detail]) article,#desk[data-view=detail] aside{display:none}
+  #list{max-height:none}
+  #back{display:inline-block}
+  aside,article{padding:14px}
+  article textarea,article #preview{min-height:48vh}
+}
+body{--paper:#fff}
+#desk :is(aside,article,input,textarea),#appearance[open]{background-color:var(--paper)}
+#appearance{margin-left:auto;position:relative;border-radius:12px}
+#appearance summary{white-space:nowrap}
+#palette{position:absolute;right:0;top:100%;z-index:5;width:215px;padding:14px;background:white;border:1px solid #dae4ee;border-radius:14px;box-shadow:0 10px 32px #18284020}
+#palette button{border-radius:8px;background:var(--swatch);color:#183730;min-height:44px}
+#palette input{width:100%;height:44px;padding:3px;cursor:pointer}
+#palette small{display:block;text-align:center;margin:0}
+@media(max-width:480px){header .wrap{gap:3px;font-size:14px}#logout{padding:8px}header b{display:none}}
 </style>
-<header><div class="wrap"><a href="../">← CBB Home</a><b>个人笔记</b><button id="logout" style="margin-left:auto" hidden>退出</button></div></header>
+<link rel="stylesheet" href="appearance.css">
+<link rel="stylesheet" href="workspace.css">
+<link rel="stylesheet" href="hub.css">
+<link rel="stylesheet" href="studio.css">
+<link rel="manifest" href="notes.webmanifest">
+<meta name="theme-color" content="#21443d">
+<canvas id="wall" aria-hidden="true"></canvas>
+<header><div class="wrap"><a href="../">← CBB Home</a><b>个人笔记</b><details id="appearance" hidden>
+<summary>外观</summary>
+<section id="palette" aria-label="笔记背景">
+<label id="scope" hidden><input type="checkbox" id="own">独立主题 · <span id="scope-name"></span></label>
+<label><input type="checkbox" id="night">夜间模式</label>
+<section class="row">
+<button style="--swatch:#f7f9f8">默认</button>
+<button style="--swatch:#d6eae1">松青</button>
+<button style="--swatch:#f4e5ca">暖纸</button>
+<button style="--swatch:#dbe7fa">晴蓝</button>
+</section>
+<input id="tint" type="color" aria-label="自定义背景色" value="#f7f9f8">
+<label>正文字体<select id="face"><option value="system-ui">系统默认</option><option value="KaiTi">楷体</option><option value="FangSong">仿宋</option><option value="SimHei">黑体</option><option value="serif">宋体</option><option value="monospace">等宽</option></select></label>
+<label>字号 <input id="size" type="range" min="14" max="28"><output></output></label>
+<label>段距 <input id="spacing" type="range" min="0" max="30" step="2"><output></output></label>
+<label>行距 <input id="leading" type="range" min="1.3" max="2.5" step=".1"><output></output></label>
+<hr>
+背景图片 · 所有文件夹共用
+<input id="photo" aria-label="背景图片" type="file" accept="image/jpeg,image/png,image/webp">
+<label>透明度 <input id="fade" type="range" min="0" max="100"><output></output></label>
+<label>模糊 <input id="blur" type="range" min="0" max="20"><output></output></label>
+<button id="erase">移除图片</button><button id="reset-style">重置样式</button>
+<small id="theme-info" role="status">仅保存在此浏览器</small>
+<button id="finish-style">完成</button>
+</section></details><button id="logout" hidden>退出</button></div></header>
 <main class="wrap">
 <p id="msg" role="status"></p>
 <form id="login" method="dialog" hidden>
 <h2>登录私人工作区</h2>
-<p>仅限已授权的测试账号。请使用模拟内容。</p>
+<p>限已授权账号。草稿仅存本机，请使用个人设备。</p>
 <input id="email" aria-label="邮箱" placeholder="邮箱" autocomplete="username" type="email" required>
 <input id="password" aria-label="密码" placeholder="密码" autocomplete="current-password" type="password" required>
 <label style="box-shadow:none;margin:0;padding:8px 0;color:inherit;width:auto"><input type="checkbox" id="remember" checked style="width:18px;height:18px;flex:none">在此设备记住我 7 天</label>
@@ -42,23 +114,62 @@ aside,article{background:white;border-radius:18px;min-width:0;padding:20px}
 <p>仅在个人设备勾选。不勾选时关闭标签页即退出。</p>
 </form>
 <div id="desk" hidden>
-<aside>
+<aside id="library">
 <div class="row"><h2>我的笔记</h2><button class="primary" id="add">＋ 新建</button></div>
-<input type="search" id="search" placeholder="搜索标题或正文" aria-label="搜索">
-<div id="list"></div>
-<div class="row"><button id="reload">刷新</button><button id="backup">导出</button><button id="restore">导入</button></div>
-<input hidden id="file" type="file" accept=".json">
+<input type="search" id="search" placeholder="全局搜索笔记" aria-label="全局搜索">
+<div class="row" id="batchbar"><button id="organize">整理</button><button id="batch">多选</button><button id="bulk-move" hidden>移动</button><button id="bulk-delete" hidden>回收</button></div><div id="list"></div>
+<details id="folders" open>
+<summary>全部笔记</summary>
+<small id="tap-hint">双击打开笔记，长按管理笔记或文件夹</small>
+<div id="folder-tree" aria-label="笔记文件夹"></div>
+</details>
+<div id="folder-controls"><button id="root-create" hidden>新建顶层</button><button id="folder-create">新建文件夹</button><button id="folder-rename" hidden>重命名</button><button id="folder-delete" hidden>删除文件夹</button></div>
+<button id="drafts" hidden>恢复未保存内容</button>
+<div class="row"><button id="trash">回收站</button><button id="reload">刷新</button><details class="menu" id="list-menu"><summary>更多</summary><button id="backup">导出</button><button id="restore">导入</button></details></div>
+<input hidden id="file" type="file" accept=".json,.md">
 </aside>
-<article>
-<div class="row"><b id="state">新笔记</b><button id="mode">预览</button></div>
-<input id="title" maxlength="160" placeholder="笔记标题" aria-label="标题">
-<textarea id="body" maxlength="100000" placeholder="写下思绪，支持 Markdown 标题与列表…" aria-label="正文"></textarea>
-<div id="preview" hidden></div>
-<div class="row"><button id="remove">删除</button><button id="save" class="primary">保存到云端</button></div>
-</article>
+<article><div id="open-tabs" hidden></div>
+<div class="row" id="note-head"><button id="back">‹ 目录</button><button id="toggle-dir" aria-expanded="true">◧ 目录</button><b id="state" role="status">新笔记</b><details id="outline"><summary>文章目录</summary><nav id="outline-list" aria-label="文章目录"></nav></details><button id="mode">预览</button><button id="extras" aria-label="笔记选项" aria-expanded="false" aria-controls="actions">•••</button></div>
+<div id="cover" hidden></div><input id="title" maxlength="160" placeholder="笔记标题" aria-label="标题">
+<label for="folder-target">保存位置</label><select id="folder-target"></select>
+<div id="lock-notice" hidden>🔒 正文已加密 <button id="unlock">解锁编辑</button></div>
+<div class="row" id="actions">
+<button id="library-tools">笔记工具</button><button id="protect">密码保护</button>
+<select id="template" aria-label="插入模板"><option value="">插入模板</option><option>会议</option><option>学习</option><option>日记</option></select>
+<button id="find">查找替换</button><button id="history-btn">历史</button><button id="links">关联</button>
+<button id="md">Markdown</button><button id="pdf">打印 / PDF</button></div>
+<div id="format" role="group" aria-label="正文格式">
+<button id="studio">＋ 插入</button><button id="layout-btn">排版</button><button id="undo">撤销</button><button id="redo">重做</button><button type="button" data-format="heading">标题</button>
+<button type="button" data-format="bold">加粗</button>
+<button type="button" data-format="list">列表</button>
+<button data-format="ordered">编号</button>
+<button type="button" data-format="code">代码块</button>
+<button data-format="todo">待办</button><button data-format="table">表格</button>
+<button data-format="wiki">双链</button><button id="upload">附件</button><button id="camera-btn">拍照</button><input id="camera" hidden type="file" accept="image/*" capture="environment">
+<button id="source" aria-pressed="false">源码</button><button id="sort">段落排序</button><input id="attachment" multiple hidden type="file">
 </div>
+<textarea id="body" maxlength="100000" placeholder="输入 / 选择命令，使用 #标签 和 [[笔记标题]]…" aria-label="正文"></textarea>
+<div id="suggest" hidden></div><div id="blocks" hidden></div><div id="slash" hidden></div>
+
+<div id="preview" hidden></div>
+<div class="row"><button id="save" class="primary">保存到云端</button><details class="menu" id="note-menu"><summary>更多</summary><button id="remove">删除</button></details></div>
+</article><section id="side-note" hidden></section>
+</div>
+<dialog id="panel"><div class="row"><h2 id="panel-title"></h2><button id="close-panel">关闭</button></div><section id="choices"></section></dialog>
 </main>
+<script src="vendor/katex.min.js"></script>
+<script src="vendor/exceljs.min.js"></script>
+<script src="vendor/mermaid.min.js"></script>
+<script src="studio.js"></script>
+<script src="sheets.js"></script>
+<script src="appearance.js"></script>
 <script src="sdk.js"></script>
 <script src="session.js"></script>
+<script src="workspace.js"></script>
+<script src="rich.js"></script>
+<script src="blocks.js"></script>
+<script src="mobile.js"></script>
+<script src="tools.js"></script>
+<script src="hub.js"></script><script src="safety.js"></script>
 <script src="client.js"></script>
 </html>

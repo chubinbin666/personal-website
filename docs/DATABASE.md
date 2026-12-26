@@ -1,4 +1,19 @@
-# 数据模型与权限设计（草案）
+# 数据模型与权限
+
+## 真实库与开发版差异（2026-12-23 只读检查）
+
+真实库已有 notes_members 和 notes，均启用 RLS。未读取私人正文，也未实测真实账号策略。以下为仓库 supabase/migrations 文件顺序，按对象核对，不能推断迁移登记记录。
+
+| 文件 | 用途 | 实测 |
+|---|---|---|
+| 202612210001_private_notes.sql | 成员及笔记 | 基础表已存在，勿重复执行 |
+| 202612220001_note_folders.sql | 三级文件夹 | 缺 note_folders 和 notes.folder_id |
+| 202612220002_notes_v2.sql | 快照和附件 | 缺 note_versions、note_files |
+| 202612230001_folder_moves.sql | 移动目录 | 缺 move_note_folder(uuid,uuid) |
+
+正式发布 V3.1 前先对照迁移记录和对象差异，按[部署流程](DEPLOYMENT.md)在隔离环境演练。附件现设计为数据库文本，详情见[成本](COST.md)。
+
+## 以下为早期设计候选
 
 新加坡测试库已执行首版迁移，见 [实际实现](NOTES.md)。下列分类与标签等为后续候选。正式建表前须确认 Supabase 项目、认证方式、数据地区、业务需求和备份/权限验证方案，使用测试账号与模拟数据。
 

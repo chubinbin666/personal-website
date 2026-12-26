@@ -1,25 +1,18 @@
-# 技术架构设计（拟议）
+# 个人数字工作台架构
 
-## 组件关系
+## 已实现的访问路径
 
-浏览器（手机 / 电脑） -> HTTPS 公网入口 -> 静态前端与路由 -> 身份认证 + 数据 API -> 云端数据库及私有文件存储。
+浏览器（手机 / 电脑） -> HTTPS 公网入口 -> 静态前端与路由 -> 身份认证 + 数据 API -> 云端数据库。V3.1 的附件也写入数据库，私有对象存储待评估。
 GitHub 私有代码仓库 -> 经授权审核合并 -> 托管平台构建与发布；私密数据不会随代码构建发布。
 
-## 组件职责及候选服务
+| 入口 | 执行路径 | 数据与权限 |
+|---|---|---|
+| 首页、食谱、连接检查 | [静态网页](modules/PUBLIC.md) | public 可下载，不放私人正文 |
+| 笔记 | [浏览器应用](modules/NOTES.md) → Supabase Auth 与数据 API | 数据库角色权限和行级安全 RLS。草稿及个性化配置在浏览器 |
+| 雍和宫 | /api/yonghegong → Pages 的 functions/api/yonghegong.js 或 Workers 的 server/worker.mjs → server/guide.mjs | 服务端核验身份及 GUIDE_OWNER_ID，正文在 server/guide-content.mjs |
+| 私人体验 | 独立 Sites 模拟版 | 仅所有者访问，浏览器本地数据，与正式库隔离 |
 
-| 组件 | 推荐候选 | 职责 | 状态 |
-|---|---|---|---|
-| 源代码、文档、版本 | GitHub private | 跨智能体共享项目 | 仓库已创建、当前聊天已核实读写权限 |
-| 开发 | ChatGPT / Codex Cloud | 需求、工程开发、测试 | 当前环境已验证 Git 读写与文档测试，应用构建待验证 |
-| 前端 | Cloudflare Pages / Workers Static Assets | 静态文件、HTTPS、路由 | Pages 首选，Workers 保留，均已发布静态测试页 |
-| Auth | Supabase Auth | 私有登录、令牌/会话 | 待验证 |
-| 数据库 | Supabase PostgreSQL | 私有笔记、知识库等 | 待验证 |
-| 文件 | Supabase Storage（候选） | 附件对象存储 | 待评估容量与访问 |
-| 后端 | Supabase 数据 API + RLS；必要时 Workers 或其他后端 | CRUD 与复杂逻辑 | 待验证；不强加独立服务器 |
-| DNS/域名 | 平台地址起步，自有域名可选 | 可持续链接与迁移 | 目前不购买 |
-| 备选托管 | EdgeOne Makers、其他适用国内服务 | 访问条件备选 | 大陆网络及备案要求需实测、核实 |
-
-MVP 优先选择简单前端（可选 TypeScript/Vite 等，未确定），不引入复杂微服务。模块间用明确接口组织，允许在同一应用内部导航，也可链接独立许可发布项目。避免将数据库建立在专属前端编译产物中。
+GitHub 管理源代码与文档，Cloudflare 静态输出目录仅 public。server 和 imports 不得作为静态目录发布。根目录 wrangler.jsonc 描述 Workers 入口。开发分支与主线使用不同笔记结构，见[数据库](DATABASE.md)。未来文件存储、AI 服务均需另行评估。
 
 ## 数据访问与安全
 
@@ -27,18 +20,9 @@ MVP 优先选择简单前端（可选 TypeScript/Vite 等，未确定），不�
 
 公开门户可匿名访问；私人路由 UI 隐藏不是权限控制。API、RLS、存储桶与对象权限同时限制，禁止默认公开私人数据。真实笔记内容不得写入静态文件或 GitHub。
 
-## 代码组织（public 和 tests 已存在，其余按需创建）
-
-- src/components：复用 UI
-- src/modules：notes、knowledge、learning、projects、skills、tools 等
-- src/services：API 客户端、认证、配置
-- public：明确可公开的静态资源
-- supabase/migrations：版本化数据库迁移（仅 schema 与模拟测试策略）
-- tests：业务逻辑、端到端、权限及回归测试
-
 ## 环境、迁移与部署
 
-区分 local/dev/preview/production；生产自动发布仅在用户授权和完成验证后配置。代码用 Git 分支及 PR；数据单独备份/导出。URL 由 DNS 域名绑定或平台分配；资源引用尽量可移植；域名迁移时需检查认证回调、CORS、cookie、浏览器存储和链接。私有仓库不能保证构建产物私有。
+区分 local/dev/preview/production；main 已关联自动发布，合并前需完成验证并取得授权。代码用 Git 分支及 PR；数据单独备份/导出。URL 由 DNS 域名绑定或平台分配；资源引用尽量可移植；域名迁移时需检查认证回调、CORS、cookie、浏览器存储和链接。私有仓库不能保证构建产物私有。
 
 ## 最小验证顺序
 

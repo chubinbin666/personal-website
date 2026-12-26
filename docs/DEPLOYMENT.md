@@ -1,5 +1,13 @@
 # 部署与验证运行手册
 
+## 当前发布流程
+
+1. 开发分支集中迭代，按可恢复节点提交。优先本地模拟。普通 Cloudflare 预览仍可能连接真实库，不能用分支名判断数据隔离。
+2. 手机体验使用独立的仅本人 Sites 模拟站。不得复制真实账号、笔记或密钥。此站独立构建，推送 GitHub 不会自动更新它。
+3. 正式上线前比对 main 与候选提交的完整差异，核实[数据库缺口](DATABASE.md)。在隔离库按文件名顺序演练四份迁移及 tests/notes.sql、note-folders.sql、notes-v2.sql、moves.sql 对应阶段测试。核实越权拒绝、旧前端兼容、备份可恢复和真机双端同步。
+4. 经授权后才可操作真实库。备份、核对已应用版本、仅执行缺失迁移并验证。失败立即停发。PR 写明版本、测试、影响及回退点，用户确认后可压缩合并，保留开发记录。注意文档合并也可能触发构建。
+5. 发布后核对 Pages 与 Workers 版本及缓存，抽查首页、私人页权限、保存和重读。异常时停止写入并经授权回退到已验证的兼容版本。应用回退不会还原数据库，禁止盲目删表或覆盖新增数据。
+
 ## 阶段 2 当前部署
 
 两个项目共用 GitHub 仓库 chubinbin666/personal-website，发布范围仅限 public。合并 main 可能触发两个项目重新发布，包括文档提交。
@@ -9,7 +17,7 @@
 | Pages · cbbhome（首选） | https://cbbhome.pages.dev/ | main 自动部署，框架 None，构建命令留空，默认根目录，输出 public |
 | Workers · personal-website（保留） | https://personal-website.1327492297.workers.dev/ | 首次缺少静态目录，后由 wrangler.jsonc 指定 ./public，部署命令 npx wrangler deploy |
 
-在 Deployments 核对提交与状态，再用无痕窗口检查入口。具备 Playwright 和系统 Chromium 时可运行 `python3 tests/preview.py https://cbbhome.pages.dev/`。两个项目需分别核实。故障时经授权在受影响项目回滚至已验证版本，并通过 PR 修复源代码。回滚尚未演练。无生产数据库。
+在 Deployments 核对提交与状态，再用无痕窗口检查入口。具备 Playwright 和系统 Chromium 时可运行 `python3 tests/preview.py https://cbbhome.pages.dev/`。两个项目需分别核实。故障时经授权在受影响项目回滚至已验证版本，并通过 PR 修复源代码。回滚尚未演练。已存在真实笔记数据，按生产数据保护。
 
 ## 后续验证流程
 
@@ -62,8 +70,8 @@
 
 免费方案仅在实际额度与条款内成立。购买/升级/开启按量计费/模型调用前，先列前置条件、费用来源及估算、超额处理、替代方案，经用户确认。定期检查存储与流量，预警额度，不为维持免费额度滥用服务或绕过政策。
 
-## 私人雍和宫（本地开发，未上线）
+## 私人雍和宫（主线已有）
 
-- 仅从 feat/private-yonghegong 完成权限验证后的版本发布。不得发布旧静态分支。使用仓库根目录构建，静态资源仅 public，Pages 需包含 functions，Workers 使用 wrangler.jsonc。禁止把 server、imports 加入静态输出。不要打开函数响应缓存或记录 Authorization。
+- 仅从已完成权限验证的候选版本发布。不得发布旧静态分支。使用仓库根目录构建，静态资源仅 public，Pages 需包含 functions，Workers 使用 wrangler.jsonc。禁止把 server、imports 加入静态输出。不要打开函数响应缓存或记录 Authorization。
 - 经用户确认后，在 Pages 生产环境及 Workers 分别配置服务端机密 GUIDE_OWNER_ID，取自现有 Supabase Authentication 的本人 UID。不要使用密码、API 密钥或 GitHub ID。预览环境保持未配置，应拒绝正文请求。未配置时已登录请求返回 503。不得将真实值写入代码、测试或文档。
-- 尚未实际验证 Cloudflare 打包、账户免费额度、生产 Auth 连通性及两端绑定。上线需复核无痕直链、未授权 API、本人刷新和跨标签退出。两域名需分别登录。若异常，撤回私人模块至 PR #7 的生产基线，不要回退到已包含静态正文的中间提交。
+- 用户反馈 Pages 已可访问，本轮未重新验证账户免费额度、生产 Auth 连通性及两端绑定。上线需复核无痕直链、未授权 API、本人刷新和跨标签退出。两域名需分别登录。若异常，撤回私人模块至 PR #7 的生产基线，不要回退到已包含静态正文的中间提交。
