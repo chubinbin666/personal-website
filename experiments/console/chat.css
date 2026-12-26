@@ -65,3 +65,67 @@ body:has(#chat.dock:not([hidden])){overflow:auto}
 #chat .toolrow button{font-size:12px;padding:6px}
 }
 .guideFocus{outline:4px solid #a8b3ff;outline-offset:3px}
+#chat.studio{inset:0;z-index:8;flex-direction:row;--ink:#252522;--blue:#b34122;--muted:#787773;--line:#e8e6e1;--shade:#f6f6f4;color:var(--ink)}
+.studio .library,.conversation{display:flex;flex-direction:column;min-width:0}
+.library{background:#f7f7f5;width:268px;padding:0 14px 12px;border-right:1px solid #eee}
+.brand,.profile,.bar,.thread,.path,.device{display:flex;align-items:center;gap:10px}
+.brand,.bar{height:68px;flex:none;font-size:16px}
+.brand{font-size:18px;font-weight:650;padding-left:8px}
+.sun{width:32px;height:32px;color:#e75c33;flex:none}
+.brand button,.profile button,.path span,.bar .homeLink{margin-left:auto}
+.library>button.plain{justify-content:start;gap:13px;padding:11px 13px;margin:1px 0;font-weight:500}
+.library>button[data-chat=new]{background:#fff;border:1px solid #e6e5e2;box-shadow:0 2px 3px #00000005;margin-bottom:6px}
+.recent{flex:1;overflow:auto;padding:6px 0}
+.recent small{display:block;margin:21px 12px 7px;color:#817f79;font-size:12px}
+.thread{border-radius:10px;padding:1px 4px;margin-bottom:2px;gap:0}
+.thread button:first-child{flex:1;display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;line-height:25px}
+.thread:not(:hover,:focus-within,.active) button:last-child{visibility:hidden}
+.thread.active,.thread:hover,.studio .plain:hover{background:#ebeae7;color:#181813}
+.profile{padding:14px 6px 0;border-top:1px solid #e6e5e3}
+.profile b{background:#303937;color:white;border-radius:50%;width:32px;line-height:32px;text-align:center}
+.conversation{flex:1}
+.bar{padding:0 24px;border-bottom:1px solid #f3f2ef;gap:5px}
+.bar strong{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#chat .bar .homeLink{font-size:13px;color:#65635f;margin-right:10px}
+#chat .expand,.fold .library,.veil{display:none}
+#chat.fold .expand{display:flex}
+#chat .write,#feed>div{max-width:790px}
+#feed>div{padding-block:15px}
+.msg{margin:26px 0}
+.msg .bubble{font-size:16px}
+.msg.user .bubble{background:#f4f4f2;color:#282824;border-radius:22px;max-width:80%;padding:11px 18px}
+.plan{border:1px solid #e6e5df;border-radius:18px;padding:16px 19px;margin:18px 0 0;width:450px;max-width:100%;box-shadow:0 3px 10px #32210a08}
+.path{color:#686862;font-size:13px}
+.path span{background:#fff0e6;color:#a4481e;padding:2px 9px;border-radius:15px;font-size:12px}
+.device{padding:17px 0;border-bottom:1px solid #efeeeb;margin-bottom:6px;gap:16px}
+.device svg{width:70px;height:58px;background:#f8f6f3;padding:7px;border-radius:10px}
+.device small{display:block;color:#767671}
+.plan button{color:#504f4b}
+.plan .solid,#chat .writer .primary{background:#222320;color:white;border:0}
+.plan .solid:hover{background:#444}
+.writer{box-shadow:0 5px 24px #3022070c;border-color:#deded9;border-radius:25px;padding:13px 15px}
+.writer:focus-within{border-color:#aaa9a2}
+.writer .primary{border-radius:50%;width:38px;height:38px;flex:none}
+#chat .toolrow button{background:white;border:1px solid #eae9e6;border-radius:24px;color:#565651}
+#chat .hint{color:#81817d}
+#feed .welcome{text-align:center;padding-top:12vh}
+.welcome .sun{width:43px;height:43px}
+.suggestions .mark{background:#fff2e9;color:#bc4a26}
+@media(max-width:800px){
+#chat.studio{top:var(--vy,0px);bottom:auto}
+#chat .expand{display:flex}
+.library{display:none;position:absolute;inset:0 auto 0 0;z-index:2;width:min(85%,300px)}
+.reveal .library,.reveal .veil{display:flex}
+.reveal .veil{position:absolute;inset:0;background:#15151155;z-index:1}
+.bar{padding:0 9px;height:55px;font-size:14px}
+#chat .bar .homeLink{font-size:0;gap:0;margin-right:0}
+.msg{gap:6px;margin:14px 0}
+.msg .bubble{font-size:15px;max-width:calc(100% - 31px)}
+.msg .sun{width:25px;height:25px}
+.plan{padding:11px}
+.plan button{font-size:12px;padding:6px;margin-right:2px}
+.writer{padding:8px}
+#feed .welcome{padding-top:3vh}
+}
+@media(max-width:800px){#chat:not(.reveal) .library{display:none}}
+.bubble pre{max-width:100%;overflow:auto;background:#f5f5f3;padding:14px;border-radius:12px}.bubble code b{color:#a24823}.user .bubble>div{display:inline}.user .bubble button{margin:0 0 0 8px;padding:2px}

@@ -1,3 +1,4 @@
+import {format,sample,readAnswer} from './output.mjs'
 import {blank,create,close,activate,current,search,append,context,help,guideFor} from './chat-store.mjs'
 import {check,run,active} from './state.mjs'
 
@@ -6,12 +7,20 @@ export function conversations(api){
   const key='cbb-talk-1'
   let snapshot=localStorage.getItem(key)
   let db=JSON.parse(snapshot||'null')||blank(),dock=false,filter=''
+  for(const thread of db.threads)for(const message of thread.messages){
+    if(message.stream&&message.source==='正在生成…')message.source='会话已中断 · 未加入上下文'
+  }
   const root=document.createElement('div')
   root.id='chat'
   root.hidden=true
   document.body.append(root)
   const $=id=>document.getElementById(id)
-  const pending=new Set()
+  const pending=new Map()
+  const fresh=()=>{
+    const t=create(db)
+    t.model=db.defaultModel||'rules'
+    return t
+  }
   const btn=(action,title,i='',id='',cls='plain',hide=false)=>'<button type="button" class="'+cls+'" data-chat="'+action+'" data-value="'+e(id)+'" title="'+e(title)+'" aria-label="'+e(title)+'">'+icon(i)+(hide?'':e(title))+'</button>'
   const tool=(action,title,i,extra='')=>btn(action,title,i,'','plain '+extra,true)
   const note=t=>'<p class=muted>'+e(t)+'</p>'
@@ -41,13 +50,59 @@ export function conversations(api){
     modal.close()
     if(id)activate(db,id)
     if(!current(db))create(db)
-    dock=side
+    drawer=false;dock=side
     save()
     root.hidden=false
     paint()
   }
   function hide(){root.hidden=true}
+  const star='<svg class="sun" viewBox="0 0 40 40">'+Array.from({length:12},(_,i)=>'<path transform="rotate('+i*30+' 20 20)" d="M20 4V17" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>').join('')+'</svg>'
+  let collapsed=false,drawer=false
+  const inventory=()=>db.home||[]
+  function home(q){
+    const old=inventory().find(x=>q.includes(x.name)||q.includes("电视")&&x.name.includes("电视"))||inventory().at(-1)
+    if(/清单|家电|电视/.test(q)&&/查看|查询|有哪些|列出/.test(q))return {text:'房产 · 家电清单 '+inventory().length+' 件\n'+inventory().map(x=>x.name+' · '+x.room).join('\n')}
+    const prev=structuredClone(inventory()),next=structuredClone(prev)
+    let item,op
+    if(/删除|移除|改到|改为|移到|放到/.test(q)){
+      if(!old||(q.includes('电视')&&!old.name.includes('电视'))||(!q.includes(old.name)&&!q.includes('电视')&&!/它/.test(q)))return {text:'请指定清单中已有的家电。'}
+      item=next.find(x=>x.id===old.id)
+      if(/删除|移除/.test(q)){op='删除';next.splice(next.indexOf(item),1)}
+      else {op='修改';item.room=q.split(/改到|改为|移到|放到/).pop().replace(/[。！]/g,'').trim();if(!item.room)return {text:'请告诉我新的房间。'}}
+    }else{
+      op='新增'
+      const room=q.match(/客厅|卧室|书房|厨房|主卧/)?.[0]||'待定'
+      const name=q.match(/(索尼|小米|三星|海信|华为|TCL)?\s*(\d+\s*英?寸)?\s*电视机?/)?.[0].trim()||q.split(/[：:]/).pop().trim()
+      if(!name)return {text:'请补充家电名称。'}
+      item={name,room,id:crypto.randomUUID()};next.push(item)
+    }
+    return {text:'请核对下面的'+op+'内容，确认后会更新房产里的家电清单。',plan:{prev,next,op,item}}
+  }
+  if(!snapshot&&location.hash!=='#workspace'){
+    for(const [j,[title,q,answer]] of [
+      ['新家装修预算','装修预算怎么分？','先按硬装、家具、家电和预备金分开列账，再逐项补报价。'],
+      ['周末菜单灵感','周末两个人吃什么？','番茄鸡蛋面配凉拌黄瓜。两人份用两个番茄、两个鸡蛋和 200 克面条。'],
+      ['接入飞书 MCP','如何接入飞书 MCP？'],
+      ['创建我的第一个 Skill','如何创建 Skill？'],
+      ['老君山一日游','生成老君山攻略'],
+      ['客厅电视入库','今天给客厅买了一台索尼 65 英寸电视，帮我记到房产的家电清单。']
+    ].entries()){
+      const t=create(db,title)
+      append(t,'user',q)
+      let result
+      try{result=answer?{text:answer}:j===5?home(q):localReply(t,q)}catch{continue}
+      const {text,...meta}=result
+      append(t,'assistant',text,meta);t.updated-=Math.floor((5-j)/2)*86400000
+    }
+  }
+  function planCard(p,i){
+    const done=p.status==='done',off=p.status==='off'
+    return '<div class="plan"><div class="path">'+icon('House')+' 房产  /  家电清单 <span>'+(done?'已更新':off?'已撤销':'待确认')+'</span></div><div class="device"><svg viewBox="0 0 64 50"><rect x="4" y="3" width="56" height="36" rx="4" fill="#303335"/><rect x="7" y="6" width="50" height="30" rx="2" fill="#ffbf86"/><circle cx="42" cy="16" r="6" fill="#fff1cd"/><path d="M7 31L20 15L42 36H7" fill="#c65236"/><path d="M22 36L48 21L57 26V36" fill="#873c34"/><path d="M18 39L14 45M46 39L50 45" stroke="#333" stroke-width="3"/></svg><div><strong>'+e(p.item.name)+'</strong><small>'+e(p.item.room)+' · 家用电器</small></div></div>'+(!done&&!off?btn('commit','确认'+p.op,'Check',i,'solid')+btn('discard','取消','',i):done?btn('undo','撤销','RotateCcw',i):'')+btn('list','查看清单','ArrowUpRight')+'</div>'
+  }
   function buttons(m,i){
+    if(m.role==='user')return btn('revise','编辑为新问题','Pencil',i,'plain',true)
+    if(m.stream)return btn('copy','复制','FileText',i)+btn('retry','重新生成','RotateCcw',i)
+    if(m.plan)return planCard(m.plan,i)
     if(m.topic){
       const n=help[m.topic]
       return btn('jump','打开'+n[0].replace(/如何创建|如何接入|如何配置|如何安装|如何切换/,''),'ArrowUpRight',m.topic,'')+
@@ -63,34 +118,36 @@ export function conversations(api){
   function paint(){
     if(root.hidden)return
     const t=current(db)
-    if(!t)return hide()
+    if(!t){create(db);save();return paint()}
     root.className=dock?'dock':''
     const s=state()
-    const tabs=db.tabs.map(id=>{
-      const title=db.threads.find(x=>x.id===id).title
-      return '<div class="tab '+(id===t.id?'chosen':'')+'">'+btn('select',title,'',id)+btn('closeTab','关闭标签','X',id,'plain',true)+'</div>'
-    }).join('')
     const ideas=[
       ['如何创建 Skill？','按当前工作台的步骤操作','Blocks'],
       ['如何接入飞书 MCP？','了解授权和测试流程','Cable'],
       ['生成老君山攻略','预览旅行草稿与行前清单','Map'],
       ['创建周报笔记技能','生成可编辑的技能模板','NotebookPen']]
-    const welcome='<div class=welcome>'+mark('Sparkles')+'<h1>想聊点什么？</h1>'+note('每段对话独立保留草稿、历史与工具。')+'<div class=suggestions>'+ideas.map(([q,h,i],j)=>'<button data-chat="ask" data-value="'+e(q)+'">'+mark(i,j)+'<div><b>'+e(q)+'</b><small>'+h+'</small></div></button>').join('')+'</div></div>'
-    const body=t.messages.map((m,i)=>'<div class="msg '+m.role+'">'+(m.role==='assistant'?mark('Sparkles'):'')+'<div class=bubble>'+e(m.text)+(m.source?note(m.source):'')+'<div>'+buttons(m,i)+'</div></div></div>').join('')
+    const welcome='<div class=welcome>'+star+'<h1>想聊点什么？</h1>'+note('每段对话独立保留草稿、历史与工具。')+'<div class=suggestions>'+ideas.map(([q,h,i],j)=>'<button data-chat="ask" data-value="'+e(q)+'">'+mark(i,j)+'<div><b>'+e(q)+'</b><small>'+h+'</small></div></button>').join('')+'</div></div>'
+    const body=t.messages.map((m,i)=>'<div class="msg '+m.role+'">'+(m.role==='assistant'?star:'')+'<div class=bubble>'+(m.stream?format(m.text,e):e(m.text))+(m.source?note(m.source):'')+'<div>'+buttons(m,i)+'</div></div></div>').join('')
     const agent=s.agents.find(x=>x.id===t.agent)?.name||(t.agent==='auto'?'自动选择':'绑定失效')
-    const model=t.model==='cloud'?'服务端模型':s.models.find(x=>x.id===t.model)?.name||'模型失效'
+    const external=t.model.startsWith('api:')||t.model==='demo'
+    const model=t.model==='demo'?'模拟流式':t.model.startsWith('api:')?t.model.slice(4):s.models.find(x=>x.id===t.model)?.name||'模型失效'
     const name=s.skills.find(x=>x.id===t.skill)?.name||'技能'
-    root.innerHTML='<div class=strip>'+tool('menu','导航','Menu','onlyPhone')+tool('history','搜索历史','History')+'<div class=tabs>'+tabs+'</div>'+tool('new','新对话','Plus')+tool('size',dock?'展开聊天':'侧栏聊天','PanelLeft','wideOnly')+tool('hide','返回工作台','X')+'</div>'+
-      '<div class="row chatTitle"><b>'+e(t.title)+'</b>'+tool('more','对话管理','Ellipsis')+'</div>'+
+    const groups=['今天','昨天','更早']
+    const rows=groups.map((label,j)=>{
+      const list=search(db,'').filter(x=>Math.min(2,Math.round((new Date().setHours(0,0,0,0)-new Date(x.updated).setHours(0,0,0,0))/86400000))===j)
+      return list.length?'<small>'+label+'</small>'+list.map(x=>'<div class="thread '+(t.id===x.id?'active':'')+'">'+btn('select',x.title,'',x.id)+btn('more','对话管理','Ellipsis',x.id,'plain',true)+'</div>').join(''):''
+    }).join('')
+    root.className='studio '+(collapsed?'fold ':'')+(drawer?'reveal':'')
+    root.innerHTML='<div class="veil" data-chat="rail"></div><div class="library"><div class="brand">'+star+' CBB Home'+tool('rail','收起侧栏','PanelLeft')+'</div>'+btn('new','新建对话','Pencil')+btn('history','搜索对话','Search')+btn('hide','工作台','LayoutGrid')+'<div class="recent">'+rows+'</div><div class="profile"><b>C</b> 个人空间'+tool('hide','返回工作台','ArrowUpRight')+'</div></div><div class="conversation"><div class="bar">'+tool('rail','展开侧栏','PanelLeft','expand')+'<strong>'+e(t.title)+'</strong>'+tool('more','对话管理','Ellipsis')+btn('list','家电清单','House','','plain homeLink')+tool('new','新对话','Pencil')+'</div>'+
       '<div id=feed role=log><div>'+(body||welcome)+(pending.has(t.id)?note('正在等待模型回复…'):'')+'</div></div>'+
-      '<div class=write><div id=pick class=pick hidden></div><div class=writer><textarea id=question aria-label="聊天内容" maxlength=3000 placeholder="发消息，/ 选技能，@ 选助手">'+e(t.draft)+'</textarea><div class=row><div class=toolrow>'+btn('prefs',model,'SlidersHorizontal')+btn('agents',agent,'Bot')+btn('skills',name,'Blocks')+btn('tools',t.tool==='none'?'禁用 MCP':'MCP','Cable')+'</div>'+btn('send','发送消息','ArrowUp','','primary',true)+'</div></div><small class=hint>'+(!lab?'本机体验 · 离线指导与示例操作，未连接通用模型':'本机实验 · 模型发送前需确认')+'</small></div>'
+      '<div class=write><div id=pick class=pick hidden></div><div class=writer><textarea id=question aria-label="聊天内容" maxlength=3000 placeholder="'+(external?'发消息':'发消息，/ 选技能，@ 选助手')+'">'+e(t.draft)+'</textarea><div class=row><div class=toolrow>'+btn('prefs',model==='离线规则'?'本地助手':model,'SlidersHorizontal')+(external?'':btn('agents',agent,'Bot')+btn('skills',name,'Blocks')+btn('tools',t.tool==='none'?'禁用 MCP':'MCP','Cable'))+'</div>'+(pending.has(t.id)?btn('stop','停止生成','X','','primary',true):btn('send','发送消息','ArrowUp','','primary',true))+'</div></div><small class=hint>'+(!lab?'本机体验 · 离线指导与示例操作，未连接通用模型':'本机实验 · 模型发送前需确认')+'</small></div>'
     $('feed').scrollTop=$('feed').scrollHeight
-    root.querySelector('.chosen')?.scrollIntoView({inline:'nearest',block:'nearest'})
+
     const q=$('question')
     q.oninput=()=>{
       t.draft=q.value
       try{save()}catch(error){say(error.message)}
-      if(/[/／@]$/.test(q.value))pick(q.value.endsWith('@')?'agents':'skills')
+      if(!external&&/[/／@]$/.test(q.value))pick(q.value.endsWith('@')?'agents':'skills')
       else $('pick').hidden=true
     }
     q.onkeydown=ev=>{
@@ -115,6 +172,7 @@ export function conversations(api){
     q.focus()
   }
   function localReply(t,q){
+    if(/家电|电视|^(把它|将它|删除它)/.test(q))return home(q)
     const guide=guideFor(q,t)
     if(guide){
       const steps=help[guide.topic].slice(1)
@@ -150,38 +208,58 @@ export function conversations(api){
     }
     return {text:'这条问题需要通用模型或新的开发能力。当前为离线工作台，我可以保留这段需求供后续使用。',jump:'models'}
   }
-  async function send(t,q){
+  async function send(t,q,end){
     if(!q||pending.has(t.id))return
-    const cloud=t.model==='cloud'
-    const history=context(t)
+    const cloud=t.model.startsWith('api:'),demo=t.model==='demo'
+    const external=t.model.startsWith('api:')||t.model==='demo'
+    const model=t.model.slice(4)
+    const history=context({messages:t.messages.slice(0,end)})
     let code
     if(cloud){
       if(!lab)throw Error('此站未接通模型')
-      if(!confirm('将向已配置的模型发送本条问题和本会话最近 '+history.length+' 条通用问答，可能产生费用。继续？'))return
+      if(!confirm('将向 '+model+' 发送本条问题和本会话最近 '+history.length+' 条通用问答，可能产生费用。继续？'))return
       code=prompt('输入本机实验临时口令，请勿填写 API 密钥')
       if(!code)return
     }
     t.draft=''
-    append(t,'user',q,{general:cloud})
+    append(t,'user',q)
+    const question=t.messages.at(-1)
+    const controller=new AbortController()
+    let reply
     try{
-      if(cloud){
-        pending.add(t.id);save();paint()
-        const response=await fetch('/commands',{method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({action:'chat',history,command:q,approved:true,accessCode:code}),signal:AbortSignal.timeout(32000)})
-        const answer=await response.json()
-        check(response.ok,answer.error||'模型请求失败')
-        append(t,'assistant',answer.text,{general:true,source:answer.source})
+      if(cloud||demo){
+        pending.set(t.id,controller)
+        append(t,'assistant','',{stream:true,source:'正在生成…',question:q})
+        reply=t.messages.at(-1)
+        save();paint()
+        const signal=controller.signal
+        const parts=demo?sample(signal):readAnswer({model,history,command:q,approved:true,accessCode:code},signal)
+        for await(const part of parts){
+          signal.throwIfAborted()
+          if(part.done){
+            question.general=reply.general=cloud
+            reply.source=demo?'模拟输出 · 未调用 API':model+(part.tokens?' · '+part.tokens+' tokens':'')
+            break
+          }
+          reply.text+=part.delta
+          if(!root.hidden&&current(db)===t){
+            const feed=$('feed'),bottom=feed.scrollHeight-feed.scrollTop-feed.clientHeight<80
+            const bubble=[...feed.querySelectorAll('.bubble')].at(-1)
+            if(bubble)bubble.textContent=reply.text
+            if(bottom)feed.scrollTop=feed.scrollHeight
+          }
+        }
       }else{
         check(active(state(),'models',t.model).local,'未连接该模型，请切换到离线规则或在本机服务配置模型。')
         const {text,...meta}=localReply(t,q)
         append(t,'assistant',text,meta)
       }
     }catch(err){
-      if(cloud)t.messages.at(-1).general=false
-      append(t,'assistant',err.message)
+      if(reply)reply.source=controller.signal.aborted?'已停止 · 未加入上下文':err.message
+      else append(t,'assistant',err.message)
     }finally{
       pending.delete(t.id)
-      if(db.threads.includes(t)){save();if(current(db)===t)paint()}
+      if(db.threads.includes(t)){save();if(current(db)===t){const focused=document.activeElement===$('question');paint();if(focused)$('question').focus({preventScroll:true})}}
     }
   }
   async function handle(action,value=''){
@@ -189,10 +267,25 @@ export function conversations(api){
       const t=current(db)
       const m=t?.messages[Number(value)]
       switch(action){
-        case 'hide':return hide()
+        case 'rail':
+          if(matchMedia('(max-width:800px)').matches){drawer=!drawer;root.classList.toggle('reveal',drawer)}
+          else {collapsed=!collapsed;root.classList.toggle('fold',collapsed)}
+          return
+        case 'list':return show('房产 · 家电清单',note(inventory().map(x=>x.name+' · '+x.room).join('，')||'暂无家电')+btn('ask','查看家电清单','Search','查看家电清单')+btn('ask','把电视移到卧室','Pencil','把电视移到卧室')+btn('ask','删除电视','Trash2','删除电视')+btn('ask','新增客厅电视','Plus','新增客厅索尼 65 英寸电视'),()=>modal.close(),'关闭')
+        case 'commit':case 'undo':case 'discard':{
+          const p=m.plan,undo=action==='undo'
+          if(action!=='discard'){
+            check(JSON.stringify(inventory())===JSON.stringify(undo?p.next:p.prev),'清单已变更，请重新发出指令。')
+            db.home=undo?p.prev:p.next
+          }
+          p.status=action==='commit'?'done':'off'
+          m.text=p.status==='done'?'家电清单已更新。':undo?'已撤销修改。':'已取消操作。'
+          save();paint();return
+        }
+        case 'hide':drawer=false;hide();return go('home')
         case 'menu':document.body.classList.toggle('open');return
         case 'size':dock=!dock;paint();return
-        case 'new':return open(create(db).id,dock)
+        case 'new':return open(fresh().id,dock)
         case 'select':return open(value,dock)
         case 'closeTab':close(db,value);save();paint();return
         case 'history':return history()
@@ -207,12 +300,31 @@ export function conversations(api){
         }
         case 'export':return api.download('chat.txt',db.threads.find(x=>x.id===value).messages.map(x=>(x.role==='user'?'我':'助手')+'\n'+x.text).join('\n\n'))
         case 'delete':return show('删除对话？',note('仅删除本机此会话，已归档内容会保留。'),()=>{
-          close(db,value,true);save();modal.close();paint()
+          pending.get(value)?.abort();close(db,value,true);save();modal.close();paint()
         },'确认删除')
-        case 'prefs':return show('会话模型',note('本次选择只影响当前会话。已登记的外部模型需要服务端适配才能调用。')+
-          '<label>模型<select name=model>'+opts([...state().models.filter(x=>x.on),...(lab?[{id:'cloud',name:'服务端通用问答'}]:[])],t.model)+'</select></label>'+note('通用问答只发送本会话最近 12 条通用消息，不自动携带工具结果、资料或执行写入。'),fd=>{
-          t.model=fd.get('model');save();modal.close();paint()
-        })
+        case 'copy':await navigator.clipboard.writeText(m.text);return say('已复制')
+        case 'stop':return pending.get(t.id)?.abort()
+        case 'revise':
+          check(!t.draft,'请先处理未发送的草稿')
+          t.draft=m.text;save();paint();$('question').focus();return
+        case 'retry':return send(t,m.question,t.messages.indexOf(m)-1)
+        case 'prefs':{
+          check(!pending.has(t.id),'请先停止生成')
+          let choices=[{id:'rules',name:'本地助手'},{id:'demo',name:'模拟流式 · 不联网'}]
+          let status='未配置服务端模型。可选择模拟流式体验停止和重新生成。'
+          if(lab){
+            const response=await fetch('/commands',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'modelList'})})
+            check(response.ok,'读取服务端模型失败')
+            const {models,remaining}=await response.json()
+            choices.push(...models.map(name=>({id:'api:'+name,name})))
+            if(models.length)status='服务端已配置 '+models.length+' 个模型，本次进程剩余 '+remaining+' 次。实际连通性以发送结果为准。'
+          }
+          return show('会话模型',note(status)+'<label>模型<select name=model>'+opts(choices,t.model)+'</select></label><label><input type=checkbox name=default style="width:auto"> 设为新对话默认模型</label>'+note('通用问答仅发送当前会话最近 12 条通用消息，包含之前所选模型的回答。不会调用工具或写入应用。'),fd=>{
+            t.model=fd.get('model')
+            if(fd.has('default'))db.defaultModel=t.model
+            save();modal.close();paint()
+          })
+        }
         case 'skills':case 'agents':case 'tools':return pick(action)
         case 'choose':{
           const [type,id]=value.split(':')
@@ -242,7 +354,7 @@ export function conversations(api){
         }
         case 'jump':hide();return go(value)
         case 'form':hide();return api.handle('new',value)
-        case 'ask':case 'send':return await send(t,(value||t.draft).trim())
+        case 'ask':case 'send':modal.close();return await send(t,(value||t.draft).trim())
       }
     }catch(error){say(error.message)}
   }
@@ -250,5 +362,5 @@ export function conversations(api){
     const b=event.target.closest('[data-chat]')
     if(b)handle(b.dataset.chat,b.dataset.value)
   })
-  return {open,hide,newThread:()=>open(create(db).id),send(q){open(null,true);return handle('ask',q)}}
+  return {open,hide,newThread:()=>open(fresh().id),send(q){open(null,true);return handle('ask',q)}}
 }

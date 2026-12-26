@@ -355,3 +355,4 @@ window.addEventListener('storage',event=>{
     show('配置已在其他窗口变化',info('为避免覆盖，请刷新管理中心。刷新前请确认笔记已保存。'),()=>location.reload(),'刷新')
   }
 })
+if(location.hash!=="#workspace")chats.open()
