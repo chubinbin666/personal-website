@@ -1,0 +1,104 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CBB Home · 指令实验室</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f7fb;color:#1e2941;font:16px/1.6 system-ui,sans-serif}
+header,nav,form{display:flex;align-items:center;gap:10px}header{background:white;border-bottom:1px solid #e1e6ee;padding:16px 5%;justify-content:space-between;flex-wrap:wrap}
+form{flex:1;max-width:760px}button,input,textarea{font:inherit;color:inherit;border:1px solid #dce2ed;border-radius:10px;padding:9px 13px;background:white;min-width:0}
+input,textarea{width:100%}button{cursor:pointer;white-space:nowrap}button:hover{border-color:#665de1}button:disabled{opacity:.55}
+.primary{background:#514ed7;color:white;border:0}main{max-width:1100px;margin:32px auto;padding:0 18px}
+small,label{color:#68778f}section,aside{background:white;padding:24px;border:1px solid #e1e6ee;border-radius:16px;min-width:0}
+.grid{display:grid;grid-template-columns:1fr 2fr;gap:18px}nav{flex-wrap:wrap}h2{margin:0 0 16px;font-size:20px}
+#list button{display:block;text-align:left;width:100%;margin:8px 0;overflow-wrap:anywhere;white-space:normal}
+#result{white-space:pre-wrap;overflow-wrap:anywhere}textarea{min-height:310px;resize:vertical}label{display:block;margin:14px 0}
+#message{color:#4947bc;min-height:26px}
+@media(max-width:730px){form{order:3;flex-basis:100%}.grid{display:flex;flex-direction:column-reverse}main{margin:16px auto}section,aside{padding:16px}}
+</style>
+<header><b>CBB Home</b><form><input aria-label="顶部指令" placeholder="写笔记，或生成老君山攻略…" maxlength="4000" required><button class="primary">生成预览</button></form><small>本地实验 · 仅用示例资料</small></header>
+<main><nav><button data-q="笔记：周末计划：周六带相机去散步">试写笔记</button><button data-q="增加一份老君山旅游攻略">老君山攻略</button></nav>
+<p role="status" id="message"></p>
+<div class="grid"><aside><h2>已归档</h2><div id="list"></div></aside>
+<section><div id="result">在顶部输入一句话，先预览，再决定是否归档。</div>
+<div id="editor" hidden><small id="path"></small><label>标题<input maxlength="100" id="title"></label><label>正文<textarea id="body" maxlength="8000"></textarea></label>
+<nav><button class="primary" id="commit">确认保存</button><button id="revise">重新预览</button><button id="cancel">取消</button></nav></div></section></div></main>
+<script>
+const $=id=>document.getElementById(id), form=document.querySelector('form'), input=form.elements[0]
+let draft, busy=false
+const say=text=>$('message').textContent=text
+async function call(action,data={}){
+  const response=await fetch('/commands',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,action})})
+  const value=await response.json()
+  if(!response.ok)throw Error(value.error)
+  return value
+}
+async function guard(fn){
+  if(busy)return
+  busy=true
+  document.querySelectorAll('button,input,textarea').forEach(el=>el.disabled=true)
+  try{await fn()}catch(error){say(error.message+' · 未确认保存结果，请重试或刷新核对。')}
+  finally{
+    busy=false
+    document.querySelectorAll('button,input,textarea').forEach(el=>el.disabled=false)
+    check()
+  }
+}
+function check(){
+  if(!draft)return
+  $('commit').disabled=$('body').value!==draft.body||$('title').value!==draft.title
+  if($('commit').disabled)say('内容已修改，请重新预览。')
+}
+$('editor').oninput=check
+function preview(d){
+  draft=d
+  sessionStorage.labDraft=d.id
+  $('editor').hidden=false
+  $('result').hidden=true
+  $('path').textContent=d.destination+' · 预览 '+d.revision
+  $('title').value=d.title
+  $('body').value=d.body
+  say('尚未归档 · 确认前可编辑')
+}
+function show(row){
+  draft=null
+  sessionStorage.removeItem('labDraft')
+  $('editor').hidden=true
+  $('result').hidden=false
+  $('result').textContent=row?row.title+'\n\n'+row.body:'已取消，未写入记录。'
+}
+async function refresh(){
+  const rows=await call('list')
+  $('list').textContent=rows.length?'':'还没有记录'
+  rows.forEach(row=>{
+    const b=document.createElement('button')
+    b.textContent=row.title
+    b.onclick=()=>draft?say('请先保存或取消当前草稿'):show(row)
+    $('list').append(b)
+  })
+}
+form.onsubmit=event=>{
+  event.preventDefault()
+  if(draft)return say('当前草稿仍在，请先保存或取消。')
+  guard(async()=>preview(await call('draft',{command:input.value})))
+}
+document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{input.value=b.dataset.q;form.requestSubmit()})
+function ref(){return {id:draft.id,token:draft.token,revision:draft.revision}}
+$('revise').onclick=()=>guard(async()=>preview(await call('revise',{...ref(),title:$('title').value,body:$('body').value})))
+$('cancel').onclick=()=>guard(async()=>{
+  await call('cancel',ref())
+  show(null)
+  say('草稿已取消')
+})
+$('commit').onclick=()=>guard(async()=>{
+  const row=await call('commit',{...ref(),confirm:true,request:draft.id+'-'+draft.revision})
+  show(row)
+  say('已保存到 '+row.destination)
+  await refresh()
+})
+guard(async()=>{
+  await refresh()
+  const id=sessionStorage.labDraft
+  if(!id)return
+  const status=await call('status',{id})
+  if(status.state==='preview')preview(await call('read',{id}))
+  else show(status.record)
+})
+</script></html>
