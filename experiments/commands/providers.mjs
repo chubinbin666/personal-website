@@ -46,12 +46,36 @@ export async function feishuSearch(term){
   return rows.map((row,i)=>[String(i+1)+'. '+row.title,row.url].filter(Boolean).join('\n')).join('\n\n')||'未找到匹配文档'
 }
 
-export function connectors(env=process.env,model=responsesPlanner(env.LAB_MODEL,env.LAB_MODEL_KEY),search=feishuSearch) {
+export function connectors(env=process.env,model=responsesPlanner(env.LAB_MODEL,env.LAB_MODEL_KEY),search=feishuSearch,send=fetch) {
   const enabled={ai:!!(env.LAB_MODEL && env.LAB_MODEL_KEY),
     feishu:!!(env.LAB_LARK_CLI&&env.LAB_LARK_APP_ID&&env.LAB_LARK_SECRET&&env.LAB_LARK_UAT)}
   const code=enabled.ai||enabled.feishu?randomUUID():null
   let remaining=3
   return {code,enabled,async route(input,local){
+    if(input?.action==='chat'){
+      if(!enabled.ai || !code || input.accessCode!==code || input.approved!==true)reject(403,'通用模型未配置或未授权')
+      const {history,command}=input
+      if(!Array.isArray(history)||history.length>12||typeof command!=='string'||!command.trim()||command.length>3000||
+        history.some(m=>!m||!['user','assistant'].includes(m.role)||typeof m.content!=='string'||m.content.length>8000))
+        reject(422,'请检查消息格式和长度')
+      if(remaining<=0)reject(429,'本进程试用额度已用完')
+      remaining--
+      try{
+        const response=await send('https://api.openai.com/v1/responses',{
+          method:'POST',redirect:'error',signal:AbortSignal.timeout(25000),
+          headers:{Authorization:'Bearer '+env.LAB_MODEL_KEY,'Content-Type':'application/json'},
+          body:JSON.stringify({model:env.LAB_MODEL,store:false,max_output_tokens:1000,
+            instructions:'提供通用问答。你没有浏览器、网站写权限或外部工具。不要声称已经执行任何操作。',
+            input:[...history.map(({role,content})=>({role,content})),{role:'user',content:command}]})
+        })
+        if(!response.ok)throw Error()
+        const result=await response.json()
+        const text=result.output?.filter(x=>x.type==='message').flatMap(x=>x.content)
+          .filter(x=>x.type==='output_text').map(x=>x.text).join('\n')
+        if(result.status!=='completed'||!text?.trim()||text.length>8000)throw Error()
+        return {state:'answer',text,source:env.LAB_MODEL}
+      }catch{reject(502,'模型未返回完整回答，请检查连接或额度')}
+    }
     const match=input?.action==='draft'&&typeof input.command==='string'&&
       input.command.trim().match(/^\/(ai|feishu|飞书)(?:\s+|$)([\s\S]*)$/i)
     if(!match)return local(input)

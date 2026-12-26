@@ -14,3 +14,9 @@
 ## 测试和回退
 
 构建后执行 node test.mjs、python3 browser_test.py 和 python3 bridge_test.py。浏览器测试需要 Playwright 和 Chromium，桥接测试另需 commands/requirements.txt。撤回时停用 /console/ 路由，原先正式站无变更。跨分支合并前请保留 #15 和 #16 的交接记录。
+
+## 多会话体验
+
+首页「新建对话」或侧栏「智能对话」进入。关闭标签保留记录，从「历史对话」搜索恢复。每个会话单独保存草稿、消息和工具选择。数据保存在当前浏览器，请只用示例数据。可试问「如何创建 Skill」或「如何接入 MCP」。
+
+静态体验站使用本地指导与示例操作。通用问答需运行本地实验服务，服务端设置 LAB_MODEL、LAB_MODEL_KEY 并逐次授权。只传当前会话最近的通用问答，最多 12 条历史消息。外部模型回复不能直接写入应用或修改源代码。测试运行 node chat.test.mjs 和 python3 chat_browser.py。

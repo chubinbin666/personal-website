@@ -1,6 +1,6 @@
 // Expose only known static assets. Never serve source files or arbitrary paths.
 import {readFileSync} from 'node:fs'
-const assets=new Set(['index.html','main.mjs','state.mjs','templates.mjs','bundle.mjs',
+const assets=new Set(['index.html','main.mjs','chat.mjs','chat-store.mjs','chat.css','state.mjs','templates.mjs','bundle.mjs',
   'adapters.mjs','style.css','assets/icons.mjs','assets/icons.LICENSE'])
 export function serveConsole(req,res,session) {
   if(req.method!=='GET'||!req.url.startsWith('/console/'))return false

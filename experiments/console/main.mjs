@@ -1,3 +1,4 @@
+import {conversations} from './chat.mjs'
 import {initial,types,names,icons,validate,resolve,run,active,importConfig,check,safeUrl} from './state.mjs'
 import {parseSkill} from './templates.mjs'
 import shapes from './assets/icons.mjs'
@@ -47,6 +48,7 @@ function persist(message,change){
   say(message)
 }
 function go(p,id=''){
+  chats.hide()
   modal.close()
   page=p
   selected=id
@@ -57,8 +59,8 @@ function go(p,id=''){
 function render(){
   const links=types.map((t,i)=>nav(t,names[i],icons[i]))
   const appLinks=s.apps.filter(x=>x.on).map(x=>B(x.name,'app',x.id,x.id==='notes'?'NotebookPen':x.id==='travel'?'Map':'Globe',page==='open'&&selected===x.id?'active':'')).join('')
-  $('shell').innerHTML='<aside><div class=brand>'+mark('Layers')+'<span>CBB Home</span></div>'+nav('home','工作台','House')+nav('records','已归档','Folder')+'<small>我的应用</small>'+appLinks+links.pop()+'<small>智能中心</small>'+links.join('')+'<div style="flex:1;min-height:24px"></div>'+nav('logs','操作记录','History')+nav('settings','设置','Settings')+'</aside><main><header>'+B('','menu','','PanelLeft','plain')+
-  '<form id=command>'+icon('Sparkles')+'<input id=q maxlength=2000 placeholder="输入指令，/ 选技能" aria-label="指令" value="'+e(text)+'"><select aria-label="智能体" id=agent>'+opts(s.agents,s.current)+'</select><button class=primary aria-label="发送">'+icon('ArrowUp')+'</button></form><div class="tag pc">本机体验</div>'+B('','new','','Plus','plain')+'</header><article id=view></article></main>'
+  $('shell').innerHTML='<aside><div class=brand>'+mark('Layers')+'<span>CBB Home</span></div>'+nav('home','工作台','House')+B('智能对话','chat','','Sparkles')+B('历史对话','history','','History')+nav('records','已归档','Folder')+'<small>我的应用</small>'+appLinks+links.pop()+'<small>智能中心</small>'+links.join('')+'<div style="flex:1;min-height:24px"></div>'+nav('logs','操作记录','History')+nav('settings','设置','Settings')+'</aside><main><header>'+B('','menu','','PanelLeft','plain')+
+  '<form id=command>'+icon('Sparkles')+'<input id=q maxlength=2000 placeholder="问点什么，/ 选技能" aria-label="指令" value="'+e(text)+'"><select aria-label="智能体" id=agent>'+opts(s.agents,s.current)+'</select><button class=primary aria-label="发送">'+icon('ArrowUp')+'</button></form><div class="tag pc">本机体验</div>'+B('','new','','Plus','plain')+'</header><article id=view></article></main>'
   document.querySelector('[data-act=menu]').setAttribute('aria-label','导航')
   document.querySelector('[data-act=new]').setAttribute('aria-label','新建')
   $('view').innerHTML=view()
@@ -91,7 +93,7 @@ function history(limit=100){
   return '<div class="panel list">'+(s.events.slice(0,limit).map(x=>'<div class=line>'+icon('Clock3')+'<div class=grow>'+e(x.message)+'</div>'+small(x.time)+'</div>').join('')||'<p class=muted>暂无操作记录</p>')+'</div>'
 }
 function home(){
-  return '<div class=hero>'+art()+'<small>个人工作台　 /　 CBB HOME</small><h1>今天，从哪里开始？</h1><p>在顶部输入一句话，或直接打开常用应用。</p>'+flex(B('写一篇笔记','demo','notes','NotebookPen')+B('规划老君山之旅','demo','travel','Map'))+'</div><h2>管理中心</h2><div class=deck>'+
+  return '<div class=hero>'+art()+'<small>个人工作台　 /　 CBB HOME</small><h1>今天，从哪里开始？</h1><p>在顶部输入一句话，或直接打开常用应用。</p>'+flex(B('新建对话','newChat','','Sparkles')+B('写一篇笔记','demo','notes','NotebookPen')+B('规划老君山之旅','demo','travel','Map'))+'</div><h2>管理中心</h2><div class=deck>'+
   types.map((t,i)=>'<button class=tile data-act=nav data-id="'+t+'">'+row(mark(icons[i],i),icon('ArrowUpRight'))+'<b>'+names[i]+'</b>'+small(s[t].length+' 项配置')+'</button>').join('')+'</div><div class=cols><div>'+row('<h2>常用应用</h2>',B('管理','nav','apps','','plain'))+'<div class="panel list">'+s.apps.filter(x=>x.on).map(x=>line(x.name,x.local?'内置应用 · '+x.version:new URL(x.url).hostname,'app',x.id,x.id==='notes'?'NotebookPen':'Globe',x.id==='notes'?0:1)).join('')+line('添加网站','接入独立开发的应用','new','apps','Plus',4)+'</div></div><div>'+row('<h2>最近操作</h2>',B('查看全部','nav','logs','','plain'))+(s.events.length?history(3):'<div class="panel list">'+line('配置你的第一个智能体','选择模型、技能与应用权限','new','agents','Bot',0)+line('导入技能','查看模板并试运行','nav','skills','Blocks',1)+'</div>')+'</div></div>'
 }
 function summary(x){
@@ -244,6 +246,9 @@ function handle(act,id){
   switch(act){
     case 'close':return modal.close()
     case 'nav':return go(id)
+    case 'newChat':return chats.newThread()
+    case 'chat':return chats.open()
+    case 'history':chats.open();return document.querySelector('#chat [data-chat=history]').click()
     case 'menu':return document.body.classList.toggle(innerWidth<=800?'open':'compact')
     case 'app':return go('open',id)
     case 'new':
@@ -305,7 +310,7 @@ function handle(act,id){
 }
 function getRow(state,t,id){return state[t].find(x=>x.id===id)}
 document.addEventListener('click',ev=>{
-  if(document.body.classList.contains('open')&&!ev.target.closest('aside')){
+  if(document.body.classList.contains('open')&&!ev.target.closest('aside,[data-chat=menu]')){
     document.body.classList.remove('open');return
   }
   const b=ev.target.closest('button[data-act]')
@@ -315,10 +320,15 @@ document.addEventListener('submit',ev=>{
   ev.preventDefault()
   try{
     if(ev.target.id==='edit')formAction?.(new FormData(ev.target))
-    else if(text.trim())preview(text,s.current,override)
+    else if(text.trim()){
+      if(/^(?:帮我)?(?:写|新建|创建|记录)?笔记[：:]|^(?:生成|增加).*老君山.*攻略/.test(text)&&!text.includes('如何'))preview(text,s.current,override)
+      else {const q=text.trim();text='';$('q').value='';chats.send(q)}
+    }
     else say('请输入指令或用 / 选择技能')
   }catch(error){say(error.message)}
 })
+const chats=conversations({state:()=>s,e,icon,mark,show,say,go,modal,opts,lab,handle,preview,download,
+  makeSkill:target=>editor('',{name:target==='notes'?'周报笔记':'旅行攻略',source:bundle.templates[target==='notes'?0:1]})})
 let savedSnapshot=localStorage.getItem(key)
 render()
 
