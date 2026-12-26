@@ -8,6 +8,8 @@ import {httpPlanner} from './planner.mjs'
 import {gateway} from './gateway.mjs'
 import {install,release} from './installation.mjs'
 import {startTravel} from './travel-site.mjs'
+import {connectors} from './providers.mjs'
+const providers=connectors()
 const planner = process.env.LAB_PLAN_PORT ? httpPlanner(Number(process.env.LAB_PLAN_PORT)) : undefined
 const run = gateway(createService(),planner)
 let origin, current=null, previous=null, disabled=false
@@ -44,7 +46,7 @@ async function dispatch(input) {
       previous=null
       break
     case 'toggle': disabled=!disabled; break
-    default: return run(actor,input)
+    default: return providers.route(input,request=>run(actor,request))
   }
   return {current,previous,disabled,samples:['1.0.0','1.1.0'].map(v=>release(origin,v))}
 }
@@ -81,9 +83,10 @@ server.listen(Number(process.env.PORT||8789),'127.0.0.1',()=>{
   child.on('listening',()=>{
     origin='http://127.0.0.1:'+child.address().port
     console.log(home)
+    if(providers.code)console.error('外部调用临时口令（仅限本机，请勿分享）',providers.code)
   })
 })
 
 function access(){
-  return {mode:actor.tools.length?actor.transport:'off',skill:actor.skill.name}
+  return {enabled:providers.enabled,target:actor.skill.target,mode:actor.tools.length?actor.transport:'off',skill:actor.skill.name}
 }

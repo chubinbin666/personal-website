@@ -32,7 +32,13 @@ export function gateway(run, plan = localPlan, read = lookup) {
     if (typeof input.command !== 'string' || input.command.length > 4000) throw Error('无效指令')
     const command=input.command.trim()
     const version=actor.grantVersion
-    const skill=input.skill==='travel' ? actor.skill || builtin : null
+    const skill=input.skill ? actor.skill || builtin : null
+    if(skill?.target==='notes'){
+      return run(actor,input,(name,body,title)=>{
+        if(name!=='notes')throw Object.assign(Error('请选择笔记指令或关闭技能'),{status:422})
+        return skill.template.replace(/{{(title|body)}}/g,(_,key)=>key==='title'?title:body)
+      })
+    }
     if(skill && !/^(?!.*(?:取消|不要|删除)).*老君山.*(?:攻略|路线)/.test(command)){
       throw Object.assign(Error('该技能仅支持生成老君山攻略，请检查指令'),{status:422})
     }

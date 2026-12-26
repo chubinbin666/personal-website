@@ -1,5 +1,8 @@
 # 项目进度与交接
 
+## 第四轮 · PR #17 外部适配器候选
+
+feat/command-lab 沿用 main f6c64ea。新增默认关闭的 OpenAI Responses 规划和飞书 MCP 用户文档搜索适配器。技能支持笔记与旅行模板。[本机配置与限制](../experiments/commands/README.md)。服务 5 项、集成 9 项、提供商 5 项、飞书响应 3 项通过，Chromium 1350/390 浏览器回归通过。仅离线模拟和本地 MCP，未实测外部账号、费用、权限与正式部署。下一步需明确真实联调范围和预算。
 ## 顶部指令第三轮 · PR #17
 
 feat/command-lab，沿用 main f6c64ea。已接通本机 Streamable HTTP 与受限旅行技能，默认拒绝工具调用。5 项服务测试与 9 项集成测试通过。Chromium 宽度 1350、390 下验证授权、查询、技能导入和攻略预览通过。参见[复现步骤](../experiments/commands/README.md)。尚无真实模型、第三方账号、OAuth 和公网服务。下一步核对目标连接与测试权限。

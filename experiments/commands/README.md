@@ -28,3 +28,17 @@ adapters.mjs 登记规则和固定目的地。新增应用只改适配器、注�
 2. 勾选生成攻略时使用技能，或在管理旅行 Skill 中导入 [SKILL.md](skills/travel/SKILL.md)，核对预览并启用。点击老君山攻略，核对行前清单、路线、资料来源；编辑再确认。仅支持本例顺序的 name、description 和 route、checklist 两个文本占位符。禁止运行脚本，不能通过模板声明工具或改变目标。模板仅用作渲染，未实现通用 Skill 解释器。
 3. 默认 localPlan 为规则。可选 LAB_PLAN_PORT 指向可信本机测试规划器，POST /plan 只发 command 与可选技能名称、说明。只接受 draft 或 catalog.lookup 加白名单目的地。node integration.test.mjs 自建短时模拟服务验证格式、超时与权限。没有供应商调用。不要把私人数据输入实验。
 4. 本地 HTTP 样例与真实远程连接有区别。没有第三方 OAuth、授权续期、租户隔离或云端密钥。Python 子进程与实验服务器不能直接发布到 Pages。下一步先核对目标服务官方端点、授权范围和账号条件，再按授权评估远程只读接口。
+
+## 第四轮 · 外部适配器（默认关闭，尚未真实联调）
+
+仅限隔离单人本机。所有访问同一实例的浏览器仍共用本机模拟身份，应用记录可见。严禁公网部署、端口转发或使用私人资料。以下为配置契约，未获账号授权与费用批准不得启用。不要在聊天、仓库、命令行参数或网页中填写服务密钥。
+
+| 能力 | 服务端配置与入口 | 实际边界 |
+|---|---|---|
+| 模型规划 | LAB_MODEL 指定支持结构化输出的模型，LAB_MODEL_KEY 由服务端环境注入。顶部使用 /ai 加空格与示例指令 | 固定 OpenAI Responses 地址，store=false，每进程最多尝试 3 次，每次输出上限 1000 token。次数限制不等于金额预算，重启会重置。仅发送指令和固定规则，笔记可生成标题正文，旅行仍使用已有示例。拒答、超时或未知计划停止 |
+| 飞书搜索 | LAB_LARK_CLI 指向受信任的 @larksuiteoapi/lark-mcp 0.5.1 的 dist/cli.js 绝对路径。服务端注入 LAB_LARK_APP_ID、LAB_LARK_SECRET、LAB_LARK_UAT。顶部使用 /飞书 加空格与关键词 | 必须具备用户身份和文档搜索权限。只启用 docx.builtin.search，最多五条标题和可识别的飞书链接。不读取正文，不自动发给模型。令牌续期、租户权限及真实返回字段未验 |
+| 文本技能 | 管理 Skill 中预览并启用[笔记示例](skills/notes/SKILL.md)或[旅行示例](skills/travel/SKILL.md) | 单一活动模板，标题与正文或路线与清单占位符。普通笔记不访问外部服务。不能运行程序或通用自然语言步骤 |
+
+仅配置完整的连接会显示已配置，不代表凭证有效。开启外部模式后在私人终端显示一次进程口令，在网页“外部连接”填写该临时口令，每次单独确认发送。不能把口令当作多用户鉴权。停用时停止进程、移除对应环境变量、重新启动，必要时在提供商撤销授权。若凭证缺失，继续用本机规则测试。
+
+核对依据为 [OpenAI Responses](https://platform.openai.com/docs/api-reference/responses/create) 对应的 openai 7.82.1 发布包类型与[飞书官方 MCP 包](https://www.npmjs.com/package/@larksuiteoapi/lark-mcp/v/0.5.1) 的 CLI 及搜索处理器。测试用 node providers.test.mjs 与 python3 -B feishu_test.py，无外部请求。真实联调前另行确定测试账号、最小授权范围、模型预算及撤权验证。

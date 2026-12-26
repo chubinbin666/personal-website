@@ -37,7 +37,7 @@ export function createService(apps = registry, clock = Date.now) {
         if (!match) continue
         check(allowed(name), 403, '无应用权限')
         const data = adapter.build(match[1])
-        if (enrich) data.body = enrich(name,data.body)
+        if (enrich) data.body = enrich(name,data.body,data.title)
         check(valid(data.title, 100) && valid(data.body, 8000), 422, '标题或正文无效')
         const key = randomUUID()
         db.prepare("INSERT INTO drafts VALUES(?,?,?,?,?,1,?,?,'preview')")

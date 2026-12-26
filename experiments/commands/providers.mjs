@@ -1,0 +1,73 @@
+// No automatic external calls. Only /ai and /feishu cross a trust boundary.
+import {execFile} from 'node:child_process'
+import {promisify} from 'node:util'
+import {fileURLToPath} from 'node:url'
+import {randomUUID} from 'node:crypto'
+
+function reject(status,message){throw Object.assign(Error(message),{status})}
+
+export function responsesPlanner(model,key,send=fetch){
+  return async command=>{
+    const schema={type:'object',properties:{
+      action:{type:'string',enum:['note','travel','lookup','unsupported']},
+      title:{type:'string'},body:{type:'string'}
+    },required:['action','title','body'],additionalProperties:false}
+    const response=await send('https://api.openai.com/v1/responses',{
+      method:'POST',redirect:'error',signal:AbortSignal.timeout(25000),
+      headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
+      body:JSON.stringify({model,store:false,max_output_tokens:1000,
+        instructions:'仅处理新增笔记、生成河南老君山攻略、查询老君山行前资料。笔记提取中文标题和正文。两种旅行意图分别返回 travel 或 lookup，标题和正文留空。其余请求包括写入、删除和跨应用查询均返回 unsupported。只返回计划，不能声称已完成。',
+        input:command,text:{format:{type:'json_schema',name:'intent',strict:true,schema}}})
+    })
+    if(!response.ok)throw Error()
+    const payload=await response.json()
+    const parts=payload.output?.filter(x=>x.type==='message').flatMap(x=>x.content)
+    if(payload.status!=='completed'||parts?.length!==1||parts[0].type!=='output_text')throw Error()
+    const data=JSON.parse(parts[0].text)
+    if(Object.keys(data).sort().join()!=='action,body,title'||typeof data.title!=='string'||typeof data.body!=='string')throw Error()
+    if(data.action==='note' && /^[^：:\n\r]{1,40}$/.test(data.title)&&data.title.trim()&&data.body.trim()){
+      return '笔记：'+data.title+'：'+data.body
+    }
+    if(command.includes('老君山') && data.action==='travel')return '生成老君山攻略'
+    if(command.includes('老君山') && data.action==='lookup')return '查询老君山'
+    throw Error()
+  }
+}
+
+export async function feishuSearch(term){
+  const {PATH,LAB_LARK_CLI,LAB_LARK_APP_ID,LAB_LARK_SECRET,LAB_LARK_UAT}=process.env
+  const {stdout}=await promisify(execFile)('python3',[fileURLToPath(new URL('feishu.py',import.meta.url))],{
+    env:{PATH,LAB_LARK_CLI,APP_ID:LAB_LARK_APP_ID,APP_SECRET:LAB_LARK_SECRET,
+      USER_ACCESS_TOKEN:LAB_LARK_UAT,SEARCH_TERM:term,PYTHONDONTWRITEBYTECODE:'1'},
+    timeout:22000,maxBuffer:32768
+  })
+  const rows=JSON.parse(stdout)
+  if(!Array.isArray(rows))throw Error()
+  return rows.map((row,i)=>[String(i+1)+'. '+row.title,row.url].filter(Boolean).join('\n')).join('\n\n')||'未找到匹配文档'
+}
+
+export function connectors(env=process.env,model=responsesPlanner(env.LAB_MODEL,env.LAB_MODEL_KEY),search=feishuSearch) {
+  const enabled={ai:!!(env.LAB_MODEL && env.LAB_MODEL_KEY),
+    feishu:!!(env.LAB_LARK_CLI&&env.LAB_LARK_APP_ID&&env.LAB_LARK_SECRET&&env.LAB_LARK_UAT)}
+  const code=enabled.ai||enabled.feishu?randomUUID():null
+  let remaining=3
+  return {code,enabled,async route(input,local){
+    const match=input?.action==='draft'&&typeof input.command==='string'&&
+      input.command.trim().match(/^\/(ai|feishu|飞书)(?:\s+|$)([\s\S]*)$/i)
+    if(!match)return local(input)
+    const ai=match[1].toLowerCase()==='ai'
+    if(!enabled[ai?'ai':'feishu'])reject(403,'该外部连接未配置，未发送请求')
+    if(!code||input.accessCode!==code||input.approved!==true)reject(403,'需要本机授权并确认本次发送')
+    const term=match[2].trim()
+    if(!term||term.length>(ai?2000:80))reject(422,'请检查指令长度')
+    if(ai){
+      if(remaining<=0)reject(429,'本次进程的三次模型试用额度已用完')
+      remaining--
+      let command
+      try{command=await model(term)}catch{reject(502,'模型未返回可执行计划，未保存')}
+      return local({action:'draft',command,skill:input.skill})
+    }
+    try{return {state:'answer',source:'飞书 · 文档搜索（最多 5 条）',text:await search(term)}}
+    catch{reject(502,'飞书查询失败，请检查用户令牌、文档权限及连接状态')}
+  }}
+}
