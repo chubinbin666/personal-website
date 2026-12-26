@@ -6,7 +6,7 @@
 
 ## 当前权限决策（取代原公开计划）
 
-仅本人查看，分支 feat/private-yonghegong。保留公开首页入口与登录外壳，禁止推送旧版 feat/life-yonghegong 或部署该分支的历史静态快照。私人版尚未推送，仍需用户确认上线。当前方案对普通访客限制访问，仓库协作者和托管管理员仍可接触源码。
+仅本人查看，已进入 main。保留公开首页入口与登录外壳，禁止推送旧版 feat/life-yonghegong 或部署该分支的历史静态快照。用户已确认可打开，发布前仍需复查未授权访问。当前方案对普通访客限制访问，仓库协作者和托管管理员仍可接触源码。
 
 - [访问控制](../../server/guide.mjs)只接受 GET /api/yonghegong 的 Bearer 令牌。服务端请求固定 Supabase Auth 用户接口，比较已验证 ID 和 GUIDE_OWNER_ID。无效身份、其他账号、匿名用户、缺配置及验证失败均不返回正文。禁止缓存响应。无需改 notes_members 或数据库。
 - [Pages 函数](../../functions/api/yonghegong.js)与 [Workers 入口](../../server/worker.mjs)使用同一个处理函数。[登录脚本](../../public/life/yonghegong/access.js)复用现有 SDK 与七天浏览器存储。同源共享，登录及退出也会影响笔记会话。七天是浏览器记忆上限，不是服务端强制撤销时限。已签发的令牌可能在退出后到其自身到期前仍有效。

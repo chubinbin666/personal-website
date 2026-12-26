@@ -1,0 +1,50 @@
+#desk article{--reader-face:system-ui;--reading:18px;--width:920px;--margin:24px}
+#desk article[data-theme=warm]{--paper:#fff9ec;color:#493726}
+#desk article[data-theme=sage]{--paper:#eff8ef;color:#1d4735}
+#desk article[data-theme=dark]{--paper:#192535;color:#e7eff9}
+#desk article[data-theme]:not([data-theme=normal]){background:var(--paper)}
+#desk article[data-paper=lined] :is(#blocks,#preview){background:repeating-linear-gradient(transparent 0 31px,#8398b22b 31px 32px)}
+#desk article[data-paper=grid] :is(#blocks,#preview){background-image:linear-gradient(#859cb322 1px,transparent 1px),linear-gradient(90deg,#859cb322 1px,transparent 1px);background-size:24px 24px}
+#desk article[data-paper=dots] :is(#blocks,#preview){background-image:radial-gradient(#8398b24d 1px,transparent 1px);background-size:17px 17px}
+#desk article #preview{max-width:var(--width);margin-inline:auto;font-family:var(--reader-face);font-size:var(--reading);padding-inline:min(var(--margin),11%)}
+#desk #open-tabs{display:flex;gap:5px;overflow:auto;margin:0 0 8px;padding-bottom:5px}
+#open-tabs .hub-row{flex:none;gap:0;flex-wrap:nowrap;border:1px solid #7391ab44;border-radius:10px;margin:0}
+#open-tabs button{padding:6px;font-size:13px;max-width:140px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex-shrink:0}
+#open-tabs [aria-current=true]{font-weight:bold;color:#3875db}
+#cover{height:clamp(85px,15vw,175px);background-size:cover;background-position:center;border-radius:14px;display:flex;align-items:end;font-size:38px;padding:12px}
+#desk .entry[data-icon]:after{content:attr(data-icon);float:right;font-size:15px}
+#lock-notice{padding:36px 8px;text-align:center;border:1px dashed #628ebd55;border-radius:12px}
+#lock-notice button,#side-note button{background:#2263cc;color:white;border-radius:10px;margin:5px}
+#desk.sealed article :is(#body,#blocks,#preview,#format,#mode,#actions>*:not(#protect):not(#library-tools),#save,#outline){display:none!important}
+#desk #actions button,#desk #actions select{flex-shrink:0}
+#desk #suggest{position:sticky;top:100px;z-index:4;max-height:30svh;overflow:auto;background:var(--paper);border-radius:8px;box-shadow:0 5px 22px #1232}
+#suggest button{display:block;width:100%;text-align:left}
+#panel:has(.board-grid,.board-table){width:min(94vw,980px)}
+.hub-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
+#choices .hub-row :is(button,select){min-height:38px;max-width:100%;font-size:14px}
+.hub-row select{background:var(--paper);color:inherit;border:1px solid #819ab755;border-radius:8px;padding:6px}
+#choices .hub-row input[type=color]{width:55px;height:42px;padding:4px}
+.board-grid{display:grid;grid-template-columns:repeat(3,minmax(196px,1fr));overflow:auto;gap:10px}
+.board-grid section{background:#638ed410;padding:10px;border-radius:12px}
+.board-grid h3{font-size:15px;margin:4px}
+.board-grid .hub-row,.board-table .hub-row{background:var(--paper);padding:10px;box-shadow:0 1px 4px #13324b20;border-radius:10px;font-size:13px}
+.board-grid .hub-row button{width:100%;text-align:left}
+.board-table .hub-row{justify-content:space-between}
+#choices .diff{white-space:pre-wrap}
+.diff ins{color:#187c58;background:#2da9751a;text-decoration:none}
+.diff del{background:#db41321a;color:#b64b35}
+#side-note{min-width:0;background:var(--paper);padding:18px;border-radius:15px;overflow-wrap:anywhere}
+#side-note textarea{width:100%;height:60vh;background:transparent;color:inherit;resize:vertical}
+@media(min-width:721px){
+ #desk:has(#side-note:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}
+ #desk:has(#side-note:not([hidden])) #library{display:none}
+ #side-note{align-self:start;position:sticky;top:10px}
+}
+@media(max-width:720px){
+ #desk #batchbar{justify-content:flex-start;gap:4px}
+ #desk #batchbar button{min-height:38px}
+ #desk article #preview{padding-inline:min(calc(var(--margin) * .35),9%)}
+ #choices :is(select,input,textarea){font-size:16px}
+ #desk[data-view=list] #side-note{display:none}
+}
+@media print{#desk :is(#open-tabs,#side-note){display:none!important}}

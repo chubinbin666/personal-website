@@ -4,13 +4,13 @@
 
 已发布的 CBB Home 的首页和登录方案见 [交互设计](docs/UI_DESIGN.md) 与 [笔记说明](docs/NOTES.md)。
 
-> 历史里程碑：阶段 4 私人笔记测试版（2026-12-21，北京时间）。运行 `python3 -m http.server 8080 --directory public` 预览静态页。
+> 先看[交接入口](docs/HANDOVER.md)、[当前状态](docs/PROGRESS.md)和[容量记录](docs/COST.md)。正式版与 V3.1 开发版分开维护。运行 `python3 -m http.server 8080 --directory public` 预览静态页。
 
 这是一个长期维护的个人云端数字工作台项目。目标是将独立网页、个人笔记、知识库、学习管理、项目/Skill 管理和实用工具逐步集成到一个统一入口。用户可通过手机、电脑浏览器随时访问；个人内容通过认证和云端数据服务保存，不依赖某台本地电脑或某个聊天窗口。
 
 ## 从哪里开始
 
-- [生活百科 · 雍和宫礼佛指南](docs/modules/YONGHEGONG.md) 已改为仅本人访问，线上状态待复核。勿发布旧静态分支。
+- [生活百科 · 雍和宫礼佛指南](docs/modules/YONGHEGONG.md) 仅本人访问，用户曾确认打开，线上权限待复核。勿发布旧静态分支。
 
 - [AGENTS.md](AGENTS.md)：所有接手智能体先读，定义开发与安全规范。
 - [项目上下文](docs/PROJECT_CONTEXT.md)：项目缘起、目标、已确认约束和历史背景。
@@ -31,7 +31,7 @@
 
 ## 当前阶段
 
-[个人笔记](https://cbbhome.pages.dev/notes/)已通过手机登录、云端保存和 JSON 内容恢复测试。跨设备同步尚待验证。
+[个人笔记](https://cbbhome.pages.dev/notes/)已通过手机登录、云端保存和 JSON 内容恢复测试。用户已确认不同笔记跨设备双向可见，同篇冲突仍需单独验证。
 
 云端已验证检出、分支提交和推送。可运行 `python3 tests/check_docs.py` 检查交接文档和相对链接。[打开工作台公开测试版](https://cbbhome.pages.dev/)。用户已确认当前网络关闭 VPN 后可访问。Supabase 测试库已创建，用户反馈关闭 VPN 后两个检测接口可达。参阅[私人笔记启用和验收说明](docs/NOTES.md)。开发、托管、域名与数据是独立组件；自有域名目前可选。
 
