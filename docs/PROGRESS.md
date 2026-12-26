@@ -1,5 +1,10 @@
 # 项目进度与交接
 
+## 平台接入设计 · #16
+
+main f6c64ea，平台草稿 0caff85 后续文档补充。已核对 #15 包含 #12，保留各自交接记录。下一步在隔离环境执行[第一阶段](platform/acceptance.md)，再用旅行验证接口复用。未连接模型、MCP 或生产库。
+验证记录：python3 tests/check_docs.py 通过 15 份文档及 52 个链接，另用 Python 检查四份新文档的 7 个相对链接与 4 个 JSON 示例，git diff --cached --check 通过。
+
 ## 2026-12-26 · 平台选型与交接验收
 
 全新聊天仅凭简短提示完成只读接手，已对照 GitHub 核实分支关系。尚未验证新窗口写回、跨厂商接手或自动同步。#14 已合并。[笔记整合 #15](https://github.com/chubinbin666/personal-website/pull/15) 包含 #12，勿重复合并。下方为历史快照。
