@@ -1,3 +1,4 @@
+import {serveConsole} from '../console/console-route.mjs'
 import {createServer} from 'node:http'
 import {readFileSync} from 'node:fs'
 import {createService} from './service.mjs'
@@ -58,6 +59,7 @@ const server = createServer(async (req,res) => {
   res.setHeader('Cache-Control','no-store')
   res.setHeader('X-Frame-Options','DENY')
   if(req.headers.host !== host) return res.writeHead(403).end()
+  if(serveConsole(req,res,session))return
   if(['/','/ai/'].includes(req.url) && req.method==='GET'){
     return res.writeHead(200,{'Content-Type':'text/html;charset=utf-8','Set-Cookie':'lab='+session+'; Path=/commands; HttpOnly; SameSite=Strict'}).end(html)
   }

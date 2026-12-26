@@ -1,0 +1,16 @@
+# CBB Home 管理中心 · 隔离验证
+
+在此目录执行 `node build.mjs`，然后 `node ../commands/server.mjs`，用终端地址加 /console/ 打开。专业笔记组件为可选的独立体验资产。发布私人静态体验站时可指定可信 CBB_NOTES_DIST 和独立输出目录，打包其 notes.html 和 vendor/。默认仓库构建使用轻量归档，不依赖该资产。图标取自 Lucide 0.468.0，授权见 assets/icons.LICENSE。
+
+## 验收
+
+1. 工作台选择旅行，生成、检查并确认归档。换笔记助手使用“笔记：标题：正文”。输入 / 可临时覆盖模板。手动归档和专业笔记分别保存。
+2. Skills 支持导入、预览测试、编辑、回退上次编辑及导出。支持[笔记](../commands/skills/notes/SKILL.md)与[旅行](../commands/skills/travel/SKILL.md)两类纯文本格式。自定义智能体绑定一个应用、一个模型、可选技能和只读工具。停用依赖将阻止调用，删除前须解除绑定。
+3. MCP 仅接受单连接清单，例如 `{"mcpServers":{"地图":{"url":"https://example.org/mcp","tools":["lookup"]}}}`。不接受命令或凭据。静态站测试仅校验离线配置；本机 /console/ 的旅行示例库可通过 /ai/ 显式授权后执行 HTTP 或 stdio 查询。此处的停用仅限制此控制台；撤回服务端授权请到 /ai/。
+4. 模型管理可以登记、选择默认模型和预算参考。外部配置不触发调用，未连接时禁止自动回落。真实服务凭据不能写入此页面。付费模型或飞书只保留[隔离实验](../commands/README.md)的独立入口。
+5. 应用清单示例 `{"schemaVersion":1,"id":"reading","name":"阅读","version":"1.0.0","entry":"https://example.org/","display":"external","capabilities":[]}`。无授权网站始终独立打开，回退只恢复上一份入口配置。嵌入式版本测试仍在 /ai/。设置中可导出、恢复本机五中心配置，不含历史版本、归档正文或专业笔记。
+6. 数据为浏览器本地体验数据，限单用户、非敏感测试。日志最多 100 条，非服务器审计。浏览器权限不能替代后端权限。设备之间不自动同步。旧窗口检测到其他标签页写入后要求刷新，不保证并发事务。外部接入仍待服务器侧独立授权与持久化。
+
+## 测试和回退
+
+构建后执行 node test.mjs、python3 browser_test.py 和 python3 bridge_test.py。浏览器测试需要 Playwright 和 Chromium，桥接测试另需 commands/requirements.txt。撤回时停用 /console/ 路由，原先正式站无变更。跨分支合并前请保留 #15 和 #16 的交接记录。

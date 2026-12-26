@@ -1,0 +1,347 @@
+import {initial,types,names,icons,validate,resolve,run,active,importConfig,check,safeUrl} from './state.mjs'
+import {parseSkill} from './templates.mjs'
+import shapes from './assets/icons.mjs'
+import bundle from './bundle.mjs'
+
+const lab=location.hostname==='127.0.0.1'&&location.pathname==='/console/'
+const $=id=>document.getElementById(id),modal=$('modal'),key='cbb-hub-local-v1'
+const e=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const icon=n=>n?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+shapes[n]+'</svg>':''
+const mark=(name,i=0)=>'<div class="mark m'+i+'">'+icon(name)+'</div>'
+const B=(text,act,id='',ico='',cls='')=>'<button type="button" data-act="'+act+'" data-id="'+e(id)+'" class="'+cls+'" title="'+e(text)+'">'+icon(ico)+'<span>'+e(text)+'</span></button>'
+const row=(a,b)=>'<div class=row>'+a+b+'</div>'
+const label=type=>names[types.indexOf(type)]
+const opts=(arr,value)=>arr.map(x=>'<option value="'+e(x.id)+'" '+(x.id===value?'selected':'')+'>'+e(x.name)+(x.on===false?'（停用）':'')+'</option>').join('')
+const info=t=>'<div class=info>'+e(t)+'</div>'
+const flex=t=>'<div class=flex>'+t+'</div>'
+const small=t=>'<small>'+e(t)+'</small>'
+const line=(n,desc,action,id,ico,i)=>'<button class=line data-act="'+action+'" data-id="'+e(id)+'">'+mark(ico,i)+'<div class=grow><b>'+e(n)+'</b>'+small(desc)+'</div>'+icon('ChevronRight')+'</button>'
+let s=JSON.parse(localStorage.getItem(key)||'null')||initial()
+let page='home',selected='',text='',override='',formAction,timer
+const get=(t,id)=>s[t].find(x=>x.id===id)
+const item=id=>get(page,id)
+const nav=(p,n,i)=>B(n,'nav',p,i,p===page?'active':'')
+function say(t){
+  const box=modal.open?$('error'):$('notice')
+  box.textContent=t
+  clearTimeout(timer)
+  timer=setTimeout(()=>box.textContent='',4000)
+}
+function show(title,html,submit,save='确认保存'){
+  formAction=submit
+  modal.innerHTML=row('<h2>'+e(title)+'</h2>',B('关闭','close','','X','plain'))+'<form id=edit>'+html+'<p id=error class=danger role=alert></p>'+(submit?'<div class=actions><button class=primary>'+save+'</button>'+B('取消','close')+'</div>':'')+'</form>'
+  if(!modal.open)modal.showModal()
+  modal.scrollTop=0
+}
+function persist(message,change){
+  check(savedSnapshot===localStorage.getItem(key),"配置已在其他窗口更新，请刷新")
+  const next=structuredClone(s)
+  change(next)
+  next.events.unshift({message,time:new Date().toLocaleString('zh-CN',{hour12:false})})
+  next.events.length=Math.min(100,next.events.length)
+  localStorage.setItem(key,JSON.stringify(next))
+  savedSnapshot=JSON.stringify(next)
+  s=next
+  modal.close()
+  render()
+  say(message)
+}
+function go(p,id=''){
+  modal.close()
+  page=p
+  selected=id
+  document.body.classList.remove('open')
+  render()
+  scrollTo(0,0)
+}
+function render(){
+  const links=types.map((t,i)=>nav(t,names[i],icons[i]))
+  const appLinks=s.apps.filter(x=>x.on).map(x=>B(x.name,'app',x.id,x.id==='notes'?'NotebookPen':x.id==='travel'?'Map':'Globe',page==='open'&&selected===x.id?'active':'')).join('')
+  $('shell').innerHTML='<aside><div class=brand>'+mark('Layers')+'<span>CBB Home</span></div>'+nav('home','工作台','House')+nav('records','已归档','Folder')+'<small>我的应用</small>'+appLinks+links.pop()+'<small>智能中心</small>'+links.join('')+'<div style="flex:1;min-height:24px"></div>'+nav('logs','操作记录','History')+nav('settings','设置','Settings')+'</aside><main><header>'+B('','menu','','PanelLeft','plain')+
+  '<form id=command>'+icon('Sparkles')+'<input id=q maxlength=2000 placeholder="输入指令，/ 选技能" aria-label="指令" value="'+e(text)+'"><select aria-label="智能体" id=agent>'+opts(s.agents,s.current)+'</select><button class=primary aria-label="发送">'+icon('ArrowUp')+'</button></form><div class="tag pc">本机体验</div>'+B('','new','','Plus','plain')+'</header><article id=view></article></main>'
+  document.querySelector('[data-act=menu]').setAttribute('aria-label','导航')
+  document.querySelector('[data-act=new]').setAttribute('aria-label','新建')
+  $('view').innerHTML=view()
+  $('q').oninput=ev=>{
+    text=ev.target.value
+    if(/[\/／]$/.test(text)){
+      text=text.slice(0,-1)
+      $('q').value=text
+      show('本次使用的技能',B('跟随智能体','skill','')+s.skills.filter(x=>x.on).map(x=>line(x.name,parseSkill(x.source).description,'skill',x.id,'Blocks',1)).join(''))
+    }
+  }
+  $('agent').onchange=ev=>{override='';const id=ev.target.value;persist('切换智能体',d=>d.current=id)}
+  if(override)$('view').insertAdjacentHTML('afterbegin',B('技能 · '+get('skills',override)?.name+' ×','skill',''))
+  let frame=$('notes')
+  const opened=page==='open'&&selected==='notes'&&get('apps','notes')?.on&&bundle.notes
+  if(opened&&!frame){
+    frame=document.createElement('iframe')
+    frame.id='notes';frame.title='个人笔记';frame.src='notes.html'
+    document.body.append(frame)
+  }
+  if(frame)frame.hidden=!opened
+  $('view').hidden=!!opened
+}
+function art(){
+  let paths=''
+  for(let i=0;i<30;i++)paths+='<path d="M -50 '+(190+i*4)+' C 140 '+(285-i*8)+' 240 '+(-110+i*9)+' 530 '+(100+i*4)+'" stroke="white" opacity=".29" fill="none"/>'
+  return '<svg viewBox="0 0 500 230" preserveAspectRatio="none">'+paths+'<circle cx="304" cy="94" r="58" fill="#b6ceff" fill-opacity=".12" stroke="#ccdfff" stroke-opacity=".6"/><path d="M304 59Q306 92 337 94Q306 96 304 129Q302 96 271 94Q302 92 304 59" fill="white"/></svg>'
+}
+function history(limit=100){
+  return '<div class="panel list">'+(s.events.slice(0,limit).map(x=>'<div class=line>'+icon('Clock3')+'<div class=grow>'+e(x.message)+'</div>'+small(x.time)+'</div>').join('')||'<p class=muted>暂无操作记录</p>')+'</div>'
+}
+function home(){
+  return '<div class=hero>'+art()+'<small>个人工作台　 /　 CBB HOME</small><h1>今天，从哪里开始？</h1><p>在顶部输入一句话，或直接打开常用应用。</p>'+flex(B('写一篇笔记','demo','notes','NotebookPen')+B('规划老君山之旅','demo','travel','Map'))+'</div><h2>管理中心</h2><div class=deck>'+
+  types.map((t,i)=>'<button class=tile data-act=nav data-id="'+t+'">'+row(mark(icons[i],i),icon('ArrowUpRight'))+'<b>'+names[i]+'</b>'+small(s[t].length+' 项配置')+'</button>').join('')+'</div><div class=cols><div>'+row('<h2>常用应用</h2>',B('管理','nav','apps','','plain'))+'<div class="panel list">'+s.apps.filter(x=>x.on).map(x=>line(x.name,x.local?'内置应用 · '+x.version:new URL(x.url).hostname,'app',x.id,x.id==='notes'?'NotebookPen':'Globe',x.id==='notes'?0:1)).join('')+line('添加网站','接入独立开发的应用','new','apps','Plus',4)+'</div></div><div>'+row('<h2>最近操作</h2>',B('查看全部','nav','logs','','plain'))+(s.events.length?history(3):'<div class="panel list">'+line('配置你的第一个智能体','选择模型、技能与应用权限','new','agents','Bot',0)+line('导入技能','查看模板并试运行','nav','skills','Blocks',1)+'</div>')+'</div></div>'
+}
+function summary(x){
+  if(page==='agents')return [get('apps',x.app)?.name,get('skills',x.skill)?.name,get('tools',x.tool)?.name,x.access==='draft'?'可预览并保存':'只读'].filter(Boolean).join(' · ')
+  if(page==='models')return x.model+' · '+(x.local?'本地运行':'预算参考 ¥'+x.budget)+(s.model===x.id?' · 默认':'')
+  if(page==='skills')return parseSkill(x.source).description
+  if(page==='tools')return x.tools+' · '+(x.allow?'允许读取':'未授权')
+  return x.version+' · '+(x.local?'内置应用':new URL(x.url).hostname)
+}
+function card(x){
+  const i=types.indexOf(page)
+  let status=!x.on?'已停用':(['models','tools'].includes(page)&&!x.local)?'未连接':x.local?'本机可用':'已启用'
+  if(x.on&&page==='tools'&&!x.allow)status='未授权'
+  if(x.on&&page==='agents')try{
+    const a=resolve(s,x.id)
+    if(!a.model.local||a.tool&&!a.tool.local||!a.app.local)status='未连接'
+  }catch{status='绑定失效'}
+  const canEdit=!x.local||page==='tools'
+  const b=(n,k)=>B(n,k,x.id)
+  return '<section class=card>'+row(mark(icons[i],i),'<span class="tag '+(['已启用','本机可用'].includes(status)?'ok':'')+'">'+status+'</span>')+'<h3>'+e(x.name)+'</h3><div class=muted>'+e(summary(x))+'</div><div class=actions>'+
+    (x.on?b(page==='apps'?'打开':page==='agents'?'使用':'测试',page==='apps'?'app':page==='agents'?'choose':'test'):'')+(canEdit?b('编辑','edit'):'')+
+    (page==='models'&&x.on&&x.id!==s.model?b('设默认','default'):'')+
+    (page==='skills'||page==='apps'&&!x.local?b('导出','export'):'')+b(x.on?'停用':'启用','toggle')+(x.previous?b('回退','rollback'):'')+(!x.local?b('删除','delete'):'')+'</div></section>'
+}
+function view(){
+  if(page==='home')return home()
+  if(page==='logs')return '<h1>操作记录</h1>'+info('仅保留此浏览器最近 100 次操作。记录不含指令正文。')+history()
+  if(page==='settings')return '<h1>设置</h1>'+(lab?'<a href="/ai/">进入本机指令与授权服务</a>':'')+info('个人体验站 · 仅在当前浏览器保存，清理站点数据会移除记录。请勿输入密钥或个人隐私。')+B('切换应用导航','menu','','PanelLeft')+B('导出配置备份','backup','','Download')+B('恢复配置备份','restore','','Upload')+'<p>备份包含五个中心的配置。独立笔记与归档内容不包含在内。</p>'
+  if(page==='records')return '<h1>已归档</h1>'+info('这里保存智能体生成的本地草稿副本，与专业笔记独立。')+records()
+  if(page==='open'){
+    const app=active(s,'apps',selected)
+    if(!app.local)return '<h1>'+e(app.name)+'</h1>'+info('独立站点 · 未授权读取或修改数据')+'<a href="'+e(safeUrl(app.url))+'" target="_blank" rel="noopener noreferrer">打开 '+e(new URL(app.url).hostname)+' ↗</a>'
+    return row('<h1>'+app.name+'</h1>',B('生成草稿','demo',app.id,'Sparkles','primary'))+info(app.id==='travel'?'内置老君山示例 · 路线未经核实，不可导航。':'当前为轻量笔记归档。')+records(app.id)
+  }
+  const tips=['选择一个智能体，在顶部直接使用。保存前需确认。','导入或编辑 SKILL.md 文本模板。输入 / 可临时切换。','示例库在浏览器离线运行。外部连接仅保存无凭据配置，不发起请求。','离线规则可直接试用。外部模型只登记地址与预算，未连接服务，不产生费用。','可导入清单或登记独立网站。外部网站在新标签打开，应用更新后可回退。']
+  return row('<h1>'+label(page)+'</h1>',flex((['skills','tools','apps'].includes(page)?B('导入','import','','Upload'):'')+B(page==='apps'?'安装应用':'新建','new',page,'Plus','primary')))+info(tips[types.indexOf(page)])+'<div class=grid>'+s[page].map(card).join('')+'</div>'
+}
+function records(app){
+  return '<div class="panel list">'+(s.records.filter(x=>!app||x.app===app).map(x=>line(x.title,x.destination,'record',x.id,'FileText',0)).join('')||'<p>暂无归档</p>')+'</div>'
+}
+function editor(id,seed={}){
+  const original=item(id)
+  const x=original||{id:crypto.randomUUID(),on:true,version:'1.0.0',source:bundle.templates[0],model:page==='agents'?'auto':'',budget:0,...seed}
+  const input=(k,n,req=true,kind='text')=>'<label>'+n+'<input name="'+k+'" type="'+kind+'" value="'+e(x[k])+'" '+(req?'required':'')+' maxlength="300"></label>'
+  const area=(k,n)=>'<label>'+n+'<textarea name="'+k+'" required maxlength="3000">'+e(x[k])+'</textarea></label>'
+  const select=(k,n,arr)=>'<label>'+n+'<select name="'+k+'">'+opts(arr,x[k])+'</select></label>'
+  const optional=[{id:'',name:'不绑定'}]
+  let html=input('name','名称')
+  if(page==='agents')html+=select('model','模型',[{id:'auto',name:'跟随默认'},...s.models])+select('app','应用',s.apps)+select('skill','技能',optional.concat(s.skills))+select('tool','只读工具',optional.concat(s.tools))+select('access','操作范围',[{id:'read',name:'只读'},{id:'draft',name:'查询及确认保存'}])
+  if(page==='skills')html+=area('source','技能内容')+B('笔记模板','template','0')+B('旅行模板','template','1')+info('支持 title、body 或 route、checklist 两组文本占位符。不会运行脚本。')
+  if(page==='models')html+=input('model','模型 ID')+input('url','服务地址（无密钥）',true,'url')+input('budget','每月预算参考（元）',true,'number')
+  if(page==='tools')html+=(x.local?info('只读工具 · lookup') :input('url','服务地址（无凭据）',true,'url')+area('tools','工具名称，每行一个'))+'<label><input name="allow" type=checkbox '+(x.allow?'checked':'')+'>允许只读查询</label>'
+  if(page==='apps')html+=input('url','HTTPS 入口',true,'url')+input('version','版本号')+info('仅安装独立打开入口，不执行网站代码，不授予数据访问权限。')
+  show((original?'编辑':'新增')+' · '+label(page),html,fd=>{
+    const data={...x,...Object.fromEntries([...fd].map(([k,v])=>[k,v.trim()]))}
+    if(page==='tools')data.allow=fd.has('allow')
+    if(page==='models')data.budget=Number(data.budget)
+    if(original){const {previous,...before}=original;data.previous=before}
+    if(page==='apps'&&data.manifestId)check(!s.apps.some(y=>y.manifestId===data.manifestId&&y.id!==data.id),'清单 ID 重复，请编辑已有入口')
+    validate(s,page,data)
+    persist('已保存 '+data.name,d=>{if(original)d[page][d[page].findIndex(y=>y.id===id)]=data;else d[page].push(data)})
+  })
+}
+function test(x){
+  if(lab&&page==='tools'&&x.local){
+    show('测试本机 MCP',info('请先在本机指令服务授权 HTTP 或 stdio。测试只查询老君山示例，不会自动授权。')+'<a href="/ai/" target="_blank" rel="noopener">打开本机授权页面</a>',()=>testConnection().catch(error=>show('未连接',info(error.message))),'开始测试')
+    return
+  }
+  let report='配置格式正确。'
+  if(page==='skills'){
+    const parsed=parseSkill(x.source)
+    report=parsed.template.replace(/{{(title|body|route|checklist)}}/g,(_,key)=>({title:'周末',body:'晨间散步',route:'入口 → 中天门',checklist:'携带饮水'})[key])
+  }else if(!x.local)report+=' 当前未连接外部服务，未测试可达性。'
+  else if(page==='tools')report=x.allow?'本机查询成功 · 老君山出行前需确认索道运营时间。':'查询被拒绝 · 只读权限未开启'
+  else report=run({...s,agents:[{id:'test',app:'notes',model:x.id,access:'draft',on:true}]},'test','笔记：测试：规则可用').body
+  persist('测试 '+x.name,d=>{})
+  show('测试结果','<pre>'+e(report)+'</pre>')
+}
+function preview(cmd,agent,chosen){
+  check(savedSnapshot===localStorage.getItem(key),'请刷新以应用最新权限')
+  const args=()=>run(s,agent,cmd,chosen)
+  const data=args()
+  if(data.answer){
+    persist('查询旅行示例库',()=>{})
+    return show('查询结果',info(data.source)+'<p>'+e(data.answer)+'</p>')
+  }
+  show('预览 · '+data.destination,small(data.source)+'<label>标题<input name=title required maxlength=120 value="'+e(data.title)+'"></label><label>正文<textarea style="min-height:240px" maxlength=9000 name=body required>'+e(data.body)+'</textarea></label>'+small('仅写入本机「已归档」，不覆盖专业笔记。'),fd=>{
+    check(localStorage.getItem(key)===savedSnapshot,'其他窗口更新了权限，请刷新再试')
+    args()
+    const record={...data,id:crypto.randomUUID(),title:fd.get('title').trim(),body:fd.get('body').trim()}
+    check(record.title&&record.body,'请填写标题与正文')
+    text='';override=''
+    persist('已归档 · '+data.destination,d=>{d.records.unshift(record)})
+    go('records')
+  },'确认归档')
+}
+function download(filename,body){
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([body],{type:'text/plain;charset=utf-8'}))
+  a.download=filename;a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}
+function restore(raw){
+  check(raw.format==='cbb-console-1','不支持此备份')
+  const next={...initial(),...Object.fromEntries(types.map(t=>[t,raw[t]])),model:raw.model,current:raw.current}
+  for(const t of types){
+    check(Array.isArray(next[t])&&next[t].length<=100,'备份格式不正确')
+    for(const x of next[t]){
+      check(typeof x.id==='string'&&/^[a-z0-9-]+$/.test(x.id)&&next[t].filter(y=>y.id===x.id).length===1,'ID 无效')
+      const known=initial()[t].find(r=>r.local&&r.id===x.id)
+      check(!!known===!!x.local&&typeof x.on==='boolean','无效的内置应用或状态')
+      if(known)Object.assign(x,known,{on:x.on,allow:t==='tools'?x.allow===true:undefined})
+      delete x.previous
+      if(t==='tools')check(typeof x.allow==='boolean','请核对工具授权')
+      if(t==='agents'){
+        check(['read','draft'].includes(x.access),'无效权限')
+        const all=structuredClone(next)
+        for(const name of types)all[name].forEach(entry=>entry.on=true)
+        all.tools.forEach(tool=>tool.allow=true)
+        validate(all,t,x)
+      }else validate(next,t,x)
+    }
+  }
+  active(next,'models',next.model)
+  active(next,'agents',next.current)
+  show('恢复五个中心的配置',info('当前配置将被替换。归档和专业笔记保持不变。'),()=>{
+    override=''
+    persist('已恢复配置',d=>{for(const k of [...types,'current','model'])d[k]=next[k]})
+  },'确认替换')
+}
+function fileImport(){
+  const input=document.createElement('input')
+  input.type='file'
+  input.accept=page==='skills'?'.md':'.json'
+  input.onchange=async()=>{
+    try{
+      const f=input.files[0]
+      if(!f)return
+      check(f.size<300000,'文件太大')
+      const raw=await f.text()
+      if(page==='settings')return restore(JSON.parse(raw))
+      editor('',importConfig(page,page==='skills'?raw:JSON.parse(raw)))
+    }catch(err){say(err.message)}
+  }
+  input.click()
+}
+function handle(act,id){
+  if(!['close','menu'].includes(act))check(savedSnapshot===localStorage.getItem(key),'请刷新以应用最新权限')
+  const x=types.includes(page)?item(id):null
+  switch(act){
+    case 'close':return modal.close()
+    case 'nav':return go(id)
+    case 'menu':return document.body.classList.toggle(innerWidth<=800?'open':'compact')
+    case 'app':return go('open',id)
+    case 'new':
+      if(!id)return show('新建',types.map((t,i)=>line(names[i],'','new',t,icons[i],i)).join(''))
+      go(id);return editor('')
+    case 'edit':return editor(id)
+    case 'template':return $('edit').elements.source.value=bundle.templates[Number(id)]
+    case 'skill':
+      override=id;modal.close();render();return $('q').focus()
+    case 'test':return test(x)
+    case 'choose':
+      resolve(s,id);override=''
+      persist('已选择 '+x.name,d=>d.current=id);return $('q').focus()
+    case 'default':return persist('默认模型 · '+x.name,d=>d.model=id)
+    case 'toggle':
+    case 'delete':{
+      const remove=act==='delete'
+      check(!(remove&&x.local),'内置项目不可删除')
+      if(x.on||remove){
+        check(!(page==='models'&&s.model===id),'请先切换默认模型')
+        check(!(page==='agents'&&s.current===id),'请先切换智能体')
+        const refs=s.agents.filter(a=>[a.model,a.app,a.skill,a.tool].includes(id))
+        if(remove)check(!refs.length,'请先解除智能体绑定 '+refs.map(a=>a.name).join('、'))
+      }
+      const verb=remove?'删除':x.on?'停用':'启用'
+      const apply=()=>{
+        if(id===override)override=''
+        persist(verb+' '+x.name,d=>{
+          if(remove)d[page]=d[page].filter(y=>y.id!==id)
+          else getRow(d,page,id).on=!x.on
+        })
+      }
+      if(remove||x.on)return show(verb+' '+x.name,info('受影响的绑定将不可调用。已有归档保留。'),apply,'确认'+verb)
+      return apply()
+    }
+    case 'rollback':{
+      const old={...x.previous,on:x.on}
+      validate(s,page,old)
+      return show('回退上次编辑',info(old.name+' · '+(old.version||'恢复上一份配置')),()=>persist('已回退 '+x.name,d=>d[page][d[page].findIndex(y=>y.id===id)]=old),'确认回退')
+    }
+    case 'demo':{
+      const agent=id==='notes'?'writer':'guide'
+      const cmd=id==='notes'?'笔记：周末计划：周六带相机去散步':'生成老君山攻略'
+      check(get('agents',agent)?.on,'请启用对应的示例智能体')
+      override='';text=cmd;persist('切换智能体',d=>d.current=agent);return preview(cmd,agent,'')
+    }
+    case 'record':{
+      const r=get('records',id)
+      return show(r.title,small(r.source)+'<pre>'+e(r.body)+'</pre>'+B('导出 Markdown','md',id,'Download'))
+    }
+    case 'md':{const r=get('records',id);return download('record.md','# '+r.title+'\n\n'+r.body)}
+    case 'backup':return download('cbb-config.json',JSON.stringify({format:'cbb-console-1',...Object.fromEntries(types.map(t=>[t,s[t]])),model:s.model,current:s.current},null,2))
+    case 'restore':
+    case 'import':return fileImport()
+    case 'export':
+      if(page==='skills')return download('SKILL.md',x.source)
+      return download('app.json',JSON.stringify({schemaVersion:1,id:x.manifestId||'web-'+x.id,name:x.name,entry:x.url,version:x.version,display:'external',capabilities:[]},null,2))
+  }
+}
+function getRow(state,t,id){return state[t].find(x=>x.id===id)}
+document.addEventListener('click',ev=>{
+  if(document.body.classList.contains('open')&&!ev.target.closest('aside')){
+    document.body.classList.remove('open');return
+  }
+  const b=ev.target.closest('button[data-act]')
+  if(b)try{handle(b.dataset.act,b.dataset.id)}catch(error){say(error.message)}
+})
+document.addEventListener('submit',ev=>{
+  ev.preventDefault()
+  try{
+    if(ev.target.id==='edit')formAction?.(new FormData(ev.target))
+    else if(text.trim())preview(text,s.current,override)
+    else say('请输入指令或用 / 选择技能')
+  }catch(error){say(error.message)}
+})
+let savedSnapshot=localStorage.getItem(key)
+render()
+
+async function testConnection(){
+  const x=active(s,'tools','catalog')
+  check(x.allow,'请先开启只读权限')
+  const version=savedSnapshot
+  const request=async payload=>{
+    const res=await fetch('/commands',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(payload),signal:AbortSignal.timeout(24000)})
+    const value=await res.json()
+    check(res.ok,value.error||'连接失败')
+    return value
+  }
+  show('MCP 连接测试',info('正在请求本机旅行示例库…'))
+  const result=await request({action:'draft',command:'查询老君山行前资料'})
+  check(savedSnapshot===version&&version===localStorage.getItem(key),'权限变化，已丢弃返回内容')
+  persist('本地 MCP 查询成功',()=>{})
+  show('连接测试结果',info(result.source)+'<p>'+e(result.text)+'</p>')
+}
+window.addEventListener('storage',event=>{
+  if(event.key===key||event.key===null){
+    modal.close()
+    show('配置已在其他窗口变化',info('为避免覆盖，请刷新管理中心。刷新前请确认笔记已保存。'),()=>location.reload(),'刷新')
+  }
+})
