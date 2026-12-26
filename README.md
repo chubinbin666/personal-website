@@ -1,19 +1,22 @@
 # personal-website · 个人数字工作台
+
+**接手入口 · 个人 AI 智能体平台**  从现有 CBB Home 逐步扩展。先读 [协作规则](AGENTS.md)、[当前交接](docs/PROGRESS.md)、[需求与验收](docs/REQUIREMENTS.md) 和 [决策](docs/DECISIONS.md)。代码仓库公开，禁止提交私人内容。
+
 已发布的 CBB Home 的首页和登录方案见 [交互设计](docs/UI_DESIGN.md) 与 [笔记说明](docs/NOTES.md)。
 
-> 项目状态：阶段 4 私人笔记测试版（2026-12-21，北京时间）。运行 `python3 -m http.server 8080 --directory public` 预览静态页。
+> 历史里程碑：阶段 4 私人笔记测试版（2026-12-21，北京时间）。运行 `python3 -m http.server 8080 --directory public` 预览静态页。
 
 这是一个长期维护的个人云端数字工作台项目。目标是将独立网页、个人笔记、知识库、学习管理、项目/Skill 管理和实用工具逐步集成到一个统一入口。用户可通过手机、电脑浏览器随时访问；个人内容通过认证和云端数据服务保存，不依赖某台本地电脑或某个聊天窗口。
 
 ## 从哪里开始
 
-- [生活百科 · 雍和宫礼佛指南](docs/modules/YONGHEGONG.md) 已改为仅本人访问，待确认上线。勿发布旧静态分支。
+- [生活百科 · 雍和宫礼佛指南](docs/modules/YONGHEGONG.md) 已改为仅本人访问，线上状态待复核。勿发布旧静态分支。
 
 - [AGENTS.md](AGENTS.md)：所有接手智能体先读，定义开发与安全规范。
 - [项目上下文](docs/PROJECT_CONTEXT.md)：项目缘起、目标、已确认约束和历史背景。
 - [功能需求](docs/REQUIREMENTS.md)：MVP、后续模块及验收标准。
 - [技术架构](docs/ARCHITECTURE.md)：组件职责、候选技术与验证顺序。
-- [数据设计](docs/DATABASE.md)：拟议数据模型及权限原则（尚未执行）。
+- [数据设计](docs/DATABASE.md)：拟议数据模型及权限原则（首版迁移见笔记说明）。
 - [交互设计](docs/UI_DESIGN.md)：响应式布局与交互要求。
 - [路线图](docs/ROADMAP.md) · [进度](docs/PROGRESS.md) · [决策记录](docs/DECISIONS.md)
 - [部署说明](docs/DEPLOYMENT.md) · [安全规范](docs/SECURITY.md) · [更新记录](CHANGELOG.md)
