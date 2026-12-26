@@ -1,4 +1,4 @@
-import {parseSkill} from './templates.mjs'
+import {parseSkill,bindings} from './skill-kit.mjs'
 import {notes,travel} from './adapters.mjs'
 import bundle from './bundle.mjs'
 
@@ -46,6 +46,9 @@ export function run(s,agent,cmd,chosen){
   const {model,app,tool,skill,a}=resolve(s,agent)
   check(model.local,'该模型未连接，体验站只支持离线规则')
   check(app.local,'网站入口没有内容读写权限')
+  const hit=(a.extra||[]).map(id=>s.skills.find(x=>x.id===id&&x.on))
+    .find(x=>x&&parseSkill(x.source).target===app.id&&cmd.includes(x.name))
+  chosen=chosen||hit?.id
   const template=chosen?parseSkill(active(s,'skills',chosen).source):skill
   check(!template||template.target===app.id,'所选技能与应用不匹配')
   const adapter=app.id==='notes'?notes:travel
@@ -65,8 +68,19 @@ export function run(s,agent,cmd,chosen){
 export function validate(s,type,row){
   check(row.name.trim()&&row.name.length<=55,'请填写 1–55 字的名称')
   check(!s[type].some(x=>x.name===row.name&&x.id!==row.id),'已有同名配置')
-  if(type==='skills')parseSkill(row.source)
+  if(type==='skills'){
+    const target=parseSkill(row.source).target
+    for(const a of s.agents.filter(a=>bindings(a).includes(row.id))){
+      check(target===a.app||(target==='prompt'&&row.id!==a.skill),'请先解除不兼容的智能体绑定')
+    }
+  }
   if(type==='agents'){
+    check(!row.extra||Array.isArray(row.extra),'技能绑定格式不正确')
+    check(bindings(row).length<=5,'每个智能体最多绑定 5 个技能')
+    for(const id of row.extra||[]){
+      const item=s.skills.find(x=>x.id===id)
+      check(item&&[row.app,'prompt'].includes(parseSkill(item.source).target),'附加技能与应用不符')
+    }
     const trial={...s,agents:[{...row,on:true}]}
     resolve(trial,row.id)
   }

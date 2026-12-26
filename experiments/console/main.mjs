@@ -1,7 +1,7 @@
 import {center} from './model-center.mjs'
 import {conversations} from './chat.mjs'
 import {initial,types,names,icons,validate,resolve,run,active,importConfig,check,safeUrl} from './state.mjs'
-import {parseSkill} from './templates.mjs'
+import {parseSkill,pack,unpack,revise,category,bindings} from './skill-kit.mjs'
 import shapes from './assets/icons.mjs'
 import bundle from './bundle.mjs'
 
@@ -65,12 +65,21 @@ function render(){
   document.querySelector('[data-act=menu]').setAttribute('aria-label','导航')
   document.querySelector('[data-act=new]').setAttribute('aria-label','新建')
   $('view').innerHTML=view()
+  if(page==='skills'){
+    const filter=()=>{
+      const term=$('filterSkills').value.trim().toLowerCase()
+      const list=s.skills.filter(x=>(!$('kind').value||category(x)===$('kind').value)&&(x.name+' '+x.source).toLowerCase().includes(term))
+      $('skillGrid').innerHTML=list.map(card).join('')||info('暂无匹配技能')
+    }
+    $('filterSkills').oninput=filter
+    $('kind').onchange=filter
+  }
   $('q').oninput=ev=>{
     text=ev.target.value
     if(/[\/／]$/.test(text)){
       text=text.slice(0,-1)
       $('q').value=text
-      show('本次使用的技能',B('跟随智能体','skill','')+s.skills.filter(x=>x.on).map(x=>line(x.name,parseSkill(x.source).description,'skill',x.id,'Blocks',1)).join(''))
+      show('本次使用的技能',B('跟随智能体','skill','')+s.skills.filter(x=>x.on&&parseSkill(x.source).target!=='prompt').map(x=>line(x.name,parseSkill(x.source).description,'skill',x.id,'Blocks',1)).join(''))
     }
   }
   $('agent').onchange=ev=>{override='';const id=ev.target.value;persist('切换智能体',d=>d.current=id)}
@@ -106,9 +115,9 @@ function home(){
   types.map((t,i)=>'<button class=tile data-act=nav data-id="'+t+'">'+row(mark(icons[i],i),icon('ArrowUpRight'))+'<b>'+names[i]+'</b>'+small(s[t].length+' 项配置')+'</button>').join('')+'</div><div class=cols><div>'+row('<h2>常用应用</h2>',B('管理','nav','apps','','plain'))+'<div class="panel list">'+s.apps.filter(x=>x.on).map(x=>line(x.name,x.local?'内置应用 · '+x.version:new URL(x.url).hostname,'app',x.id,x.id==='notes'?'NotebookPen':'Globe',x.id==='notes'?0:1)).join('')+line('添加网站','接入独立开发的应用','new','apps','Plus',4)+'</div></div><div>'+row('<h2>最近操作</h2>',B('查看全部','nav','logs','','plain'))+(s.events.length?history(3):'<div class="panel list">'+line('配置你的第一个智能体','选择模型、技能与应用权限','new','agents','Bot',0)+line('导入技能','查看模板并试运行','nav','skills','Blocks',1)+'</div>')+'</div></div>'
 }
 function summary(x){
-  if(page==='agents')return [get('apps',x.app)?.name,get('skills',x.skill)?.name,get('tools',x.tool)?.name,x.access==='draft'?'可预览并保存':'只读'].filter(Boolean).join(' · ')
+  if(page==='agents')return [get('apps',x.app)?.name,bindings(x).map(id=>get('skills',id)?.name).join('、'),get('tools',x.tool)?.name,x.access==='draft'?'可预览并保存':'只读'].filter(Boolean).join(' · ')
   if(page==='models')return x.model+' · '+(x.local?'本地运行':'预算参考 ¥'+x.budget)+(s.model===x.id?' · 默认':'')
-  if(page==='skills')return parseSkill(x.source).description
+  if(page==='skills')return category(x)+' · V'+(x.rev||1)+' · '+parseSkill(x.source).description
   if(page==='tools')return x.tools+' · '+(x.allow?'允许读取':'未授权')
   return x.version+' · '+(x.local?'内置应用':new URL(x.url).hostname)
 }
@@ -125,7 +134,7 @@ function card(x){
   return '<section class=card>'+row(mark(icons[i],i),'<span class="tag '+(['已启用','本机可用'].includes(status)?'ok':'')+'">'+status+'</span>')+'<h3>'+e(x.name)+'</h3><div class=muted>'+e(summary(x))+'</div><div class=actions>'+
     (x.on?b(page==='apps'?'打开':page==='agents'?'使用':'测试',page==='apps'?'app':page==='agents'?'choose':'test'):'')+(canEdit?b('编辑','edit'):'')+
     (page==='models'&&x.on&&x.id!==s.model?b('设默认','default'):'')+
-    (page==='skills'||page==='apps'&&!x.local?b('导出','export'):'')+b(x.on?'停用':'启用','toggle')+(x.previous?b('回退','rollback'):'')+(!x.local?b('删除','delete'):'')+'</div></section>'
+    (page==='skills'||page==='apps'&&!x.local?b('导出','export'):'')+b(x.on?'停用':'启用','toggle')+(page==='skills'&&x.history?.length?b('版本记录','versions')+b('回退','previousSkill'):x.previous?b('回退','rollback'):'')+(!x.local?b('删除','delete'):'')+'</div></section>'
 }
 function view(){
   if(page==='home')return home()
@@ -137,6 +146,9 @@ function view(){
     if(!app.local)return '<h1>'+e(app.name)+'</h1>'+info('独立站点 · 未授权读取或修改数据')+'<a href="'+e(safeUrl(app.url))+'" target="_blank" rel="noopener noreferrer">打开 '+e(new URL(app.url).hostname)+' ↗</a>'
     return row('<h1>'+app.name+'</h1>',B('生成草稿','demo',app.id,'Sparkles','primary'))+info(app.id==='travel'?'内置老君山示例 · 路线未经核实，不可导航。':'当前为轻量笔记归档。')+records(app.id)
   }
+  if(page==='skills')return row('<h1>Skills</h1>',flex(B('导入','import','','Upload')+B('导出技能包','pack','','Download')+B('新建','new','skills','Plus','primary')))+
+    info('导入 SKILL.md 或 CBB JSON 技能包。技能包默认停用。通用指令仅用于模型问答。')+
+    '<div class="skillFilters"><input type=search id=filterSkills placeholder="搜索技能名称、说明或正文" aria-label="搜索技能"><select id=kind aria-label="分类"><option value="">全部分类</option><option>笔记</option><option>旅行</option><option>通用指令</option></select></div><div id=skillGrid class=grid>'+s.skills.map(card).join('')+'</div>'
   const tips=['选择一个智能体，在顶部直接使用。保存前需确认。','导入或编辑 SKILL.md 文本模板。输入 / 可临时切换。','示例库在浏览器离线运行。外部连接仅保存无凭据配置，不发起请求。','以下为智能体配置草稿。新建仅登记地址和预算，不会向此地址发送请求。','可导入清单或登记独立网站。外部网站在新标签打开，应用更新后可回退。']
   return row('<h1>'+label(page)+'</h1>',flex((['skills','tools','apps'].includes(page)?B('导入','import','','Upload'):'')+B(page==='apps'?'安装应用':'新建','new',page,'Plus','primary')))+info(tips[types.indexOf(page)])+'<div class=grid>'+s[page].map(card).join('')+'</div>'
 }
@@ -151,16 +163,19 @@ function editor(id,seed={}){
   const select=(k,n,arr)=>'<label>'+n+'<select name="'+k+'">'+opts(arr,x[k])+'</select></label>'
   const optional=[{id:'',name:'不绑定'}]
   let html=input('name','名称')
-  if(page==='agents')html+=select('model','模型',[{id:'auto',name:'跟随默认'},...s.models])+select('app','应用',s.apps)+select('skill','技能',optional.concat(s.skills))+select('tool','只读工具',optional.concat(s.tools))+select('access','操作范围',[{id:'read',name:'只读'},{id:'draft',name:'查询及确认保存'}])
-  if(page==='skills')html+=area('source','技能内容')+B('笔记模板','template','0')+B('旅行模板','template','1')+info('支持 title、body 或 route、checklist 两组文本占位符。不会运行脚本。')
+  if(page==='agents')html+=select('model','模型',[{id:'auto',name:'跟随默认'},...s.models])+select('app','应用',s.apps)+select('skill','默认模板',optional.concat(s.skills.filter(k=>parseSkill(k.source).target!=='prompt')))+select('tool','只读工具',optional.concat(s.tools))+select('access','操作范围',[{id:'read',name:'只读'},{id:'draft',name:'查询及确认保存'}])
+  if(page==='agents')html+='<fieldset><legend>附加技能 · 含默认模板最多 5 项</legend>'+s.skills.map(k=>'<label><input type=checkbox name=extra style="width:auto" value="'+e(k.id)+'" '+(x.extra?.includes(k.id)?'checked':'')+'> '+e(k.name)+' · '+category(k)+(k.on?'':'（已停用）')+'</label>').join('')+'</fieldset>'
+  if(page==='skills')html+=area('source','技能内容')+B('笔记模板','template','0')+B('旅行模板','template','1')+B('通用指令','promptTemplate')+info('通用指令用纯文本正文。笔记或旅行模板保留原占位符。发送模型前请核对全文。')
   if(page==='models')html+=input('model','模型 ID')+input('url','服务地址（无密钥）',true,'url')+input('budget','每月预算参考（元）',true,'number')
   if(page==='tools')html+=(x.local?info('只读工具 · lookup') :input('url','服务地址（无凭据）',true,'url')+area('tools','工具名称，每行一个'))+'<label><input name="allow" type=checkbox '+(x.allow?'checked':'')+'>允许只读查询</label>'
   if(page==='apps')html+=input('url','HTTPS 入口',true,'url')+input('version','版本号')+info('仅安装独立打开入口，不执行网站代码，不授予数据访问权限。')
   show((original?'编辑':'新增')+' · '+label(page),html,fd=>{
-    const data={...x,...Object.fromEntries([...fd].map(([k,v])=>[k,v.trim()]))}
+    let data={...x,...Object.fromEntries([...fd].map(([k,v])=>[k,v.trim()]))}
+    if(page==='agents')data.extra=fd.getAll('extra').filter(v=>v!==data.skill)
     if(page==='tools')data.allow=fd.has('allow')
     if(page==='models')data.budget=Number(data.budget)
-    if(original){const {previous,...before}=original;data.previous=before}
+    if(original&&page==='skills')data=revise(data,original)
+    else if(original){const {previous,...before}=original;data.previous=before}
     if(page==='apps'&&data.manifestId)check(!s.apps.some(y=>y.manifestId===data.manifestId&&y.id!==data.id),'清单 ID 重复，请编辑已有入口')
     validate(s,page,data)
     persist('已保存 '+data.name,d=>{if(original)d[page][d[page].findIndex(y=>y.id===id)]=data;else d[page].push(data)})
@@ -216,6 +231,8 @@ function restore(raw){
       check(!!known===!!x.local&&typeof x.on==='boolean','无效的内置应用或状态')
       if(known)Object.assign(x,known,{on:x.on,allow:t==='tools'?x.allow===true:undefined})
       delete x.previous
+      delete x.history
+      delete x.rev
       if(t==='tools')check(typeof x.allow==='boolean','请核对工具授权')
       if(t==='agents'){
         check(['read','draft'].includes(x.access),'无效权限')
@@ -236,13 +253,18 @@ function restore(raw){
 function fileImport(){
   const input=document.createElement('input')
   input.type='file'
-  input.accept=page==='skills'?'.md':'.json'
+  input.accept=page==='skills'?'.md,.json':'.json'
   input.onchange=async()=>{
     try{
       const f=input.files[0]
       if(!f)return
       check(f.size<300000,'文件太大')
       const raw=await f.text()
+      if(page==='skills'&&/\.json$/i.test(f.name)){
+        const added=unpack(raw,s.skills)
+        return show('导入技能包',info('检查后批量导入，默认停用。')+added.map(x=>'<details><summary>'+e(x.name)+' · '+category(x)+'</summary><pre>'+e(x.source)+'</pre></details>').join(''),
+          ()=>persist('已导入 '+added.length+' 项技能',d=>d.skills.push(...added)),'确认导入')
+      }
       if(page==='settings')return restore(JSON.parse(raw))
       editor('',importConfig(page,page==='skills'?raw:JSON.parse(raw)))
     }catch(err){say(err.message)}
@@ -264,6 +286,17 @@ function handle(act,id){
       if(!id)return show('新建',types.map((t,i)=>line(names[i],'','new',t,icons[i],i)).join(''))
       go(id);return editor('')
     case 'edit':return editor(id)
+    case 'promptTemplate':return $('edit').elements.source.value='---\nname: concise-summary\ndescription: 提炼重点和行动项\n---\n用三条要点概括材料，并列出下一步行动。'
+    case 'pack':return download('cbb-skills.json',pack(s.skills))
+    case 'versions':return show('版本记录 · '+x.name,x.history.map((h,i)=>'<details><summary>V'+h.rev+' · '+e(h.name)+'</summary><pre>'+e(h.source)+'</pre>'+B('恢复此版本','restoreSkill',x.id+':'+i)+'</details>').join(''))
+    case 'previousSkill':
+    case 'restoreSkill':{
+      const [key,index='0']=id.split(':')
+      const current=item(key)
+      const old=revise(current.history[Number(index)],current)
+      validate(s,'skills',old)
+      return show('回退技能',info('恢复为 '+old.name+'，当前版本也会保留。'),()=>persist('已回退 '+old.name,d=>d.skills[d.skills.findIndex(y=>y.id===key)]=old),'确认回退')
+    }
     case 'template':return $('edit').elements.source.value=bundle.templates[Number(id)]
     case 'skill':
       override=id;modal.close();render();return $('q').focus()
@@ -279,7 +312,7 @@ function handle(act,id){
       if(x.on||remove){
         check(!(page==='models'&&s.model===id),'请先切换默认模型')
         check(!(page==='agents'&&s.current===id),'请先切换智能体')
-        const refs=s.agents.filter(a=>[a.model,a.app,a.skill,a.tool].includes(id))
+        const refs=s.agents.filter(a=>[a.model,a.app,...bindings(a),a.tool].includes(id))
         if(remove)check(!refs.length,'请先解除智能体绑定 '+refs.map(a=>a.name).join('、'))
       }
       const verb=remove?'删除':x.on?'停用':'启用'
@@ -336,7 +369,7 @@ document.addEventListener('submit',ev=>{
     else say('请输入指令或用 / 选择技能')
   }catch(error){say(error.message)}
 })
-const chats=conversations({state:()=>s,e,icon,mark,show,say,go,modal,opts,lab,handle,preview,download,
+const chats=conversations({freshConfig:()=>check(savedSnapshot===localStorage.getItem(key),"配置已变更，请刷新后再发送"),state:()=>s,e,icon,mark,show,say,go,modal,opts,lab,handle,preview,download,
   makeSkill:target=>editor('',{name:target==='notes'?'周报笔记':'旅行攻略',source:bundle.templates[target==='notes'?0:1]})})
 let savedSnapshot=localStorage.getItem(key)
 render()

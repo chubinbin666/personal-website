@@ -1,3 +1,4 @@
+import {eligible,compose} from './skill-kit.mjs'
 import {nameOf,selectable} from './model-center.mjs'
 import {format,sample,readAnswer} from './output.mjs'
 import {blank,create,close,activate,current,search,append,context,help,guideFor} from './chat-store.mjs'
@@ -132,7 +133,7 @@ export function conversations(api){
     const agent=s.agents.find(x=>x.id===t.agent)?.name||(t.agent==='auto'?'自动选择':'绑定失效')
     const external=t.model.startsWith('api:')||t.model==='demo'
     const model=t.model==='demo'?'模拟流式':t.model.startsWith('api:')?nameOf(t.model.slice(4)):s.models.find(x=>x.id===t.model)?.name||'模型失效'
-    const name=s.skills.find(x=>x.id===t.skill)?.name||'技能'
+    const name=t.skill==='*'?'自动匹配':s.skills.find(x=>x.id===t.skill)?.name||'技能'
     const groups=['今天','昨天','更早']
     const rows=groups.map((label,j)=>{
       const list=search(db,'').filter(x=>Math.min(2,Math.round((new Date().setHours(0,0,0,0)-new Date(x.updated).setHours(0,0,0,0))/86400000))===j)
@@ -141,14 +142,16 @@ export function conversations(api){
     root.className='studio '+(collapsed?'fold ':'')+(drawer?'reveal':'')
     root.innerHTML='<div class="veil" data-chat="rail"></div><div class="library"><div class="brand">'+star+' CBB Home'+tool('rail','收起侧栏','PanelLeft')+'</div>'+btn('new','新建对话','Pencil')+btn('history','搜索对话','Search')+btn('hide','工作台','LayoutGrid')+'<div class="recent">'+rows+'</div><div class="profile"><b>C</b> 个人空间'+tool('hide','返回工作台','ArrowUpRight')+'</div></div><div class="conversation"><div class="bar">'+tool('rail','展开侧栏','PanelLeft','expand')+'<strong>'+e(t.title)+'</strong>'+tool('more','对话管理','Ellipsis')+btn('list','家电清单','House','','plain homeLink')+tool('new','新对话','Pencil')+'</div>'+
       '<div id=feed role=log><div>'+(body||welcome)+(pending.has(t.id)?note('正在等待模型回复…'):'')+'</div></div>'+
-      '<div class=write><div id=pick class=pick hidden></div><div class=writer><textarea id=question aria-label="聊天内容" maxlength=3000 placeholder="'+(external?'发消息':'发消息，/ 选技能，@ 选助手')+'">'+e(t.draft)+'</textarea><div class=row><div class=toolrow>'+btn('prefs',model==='离线规则'?'本地助手':model,'SlidersHorizontal')+(external?'':btn('agents',agent,'Bot')+btn('skills',name,'Blocks')+btn('tools',t.tool==='none'?'禁用 MCP':'MCP','Cable'))+'</div>'+(pending.has(t.id)?btn('stop','停止生成','X','','primary',true):btn('send','发送消息','ArrowUp','','primary',true))+'</div></div><small class=hint>'+(!lab?'本机体验 · 离线指导与示例操作，未连接通用模型':'本机实验 · 模型发送前需确认')+'</small></div>'
+      '<div class=write><div id=pick class=pick hidden></div><div class=writer><textarea id=question aria-label="聊天内容" maxlength=3000 placeholder="'+(t.model==='demo'?'发消息':'发消息，/ 选技能，@ 选助手')+'">'+e(t.draft)+'</textarea><div class=row><div class=toolrow>'+btn('prefs',model==='离线规则'?'本地助手':model,'SlidersHorizontal')+(t.model==='demo'?'':btn('agents',agent,'Bot')+btn('skills',name,'Blocks')+(external?'':btn('tools',t.tool==='none'?'禁用 MCP':'MCP','Cable')))+'</div>'+(pending.has(t.id)?btn('stop','停止生成','X','','primary',true):btn('send','发送消息','ArrowUp','','primary',true))+'</div></div><small class=hint>'+(!lab?'本机体验 · 离线指导与示例操作，未连接通用模型':'本机实验 · 模型发送前需确认')+'</small></div>'
     $('feed').scrollTop=$('feed').scrollHeight
 
     const q=$('question')
     q.oninput=()=>{
       t.draft=q.value
       try{save()}catch(error){say(error.message)}
-      if(!external&&/[/／@]$/.test(q.value))pick(q.value.endsWith('@')?'agents':'skills')
+      const slash=q.value.match(/(?:^|\s)[/／]([^\s/]*)$/)
+      if(t.model!=='demo'&&slash)pick('skills',slash[1])
+      else if(t.model!=='demo'&&q.value.endsWith('@'))pick('agents')
       else $('pick').hidden=true
     }
     q.onkeydown=ev=>{
@@ -157,7 +160,17 @@ export function conversations(api){
     }
     resize()
   }
-  function pick(type){
+  function pick(type,term=''){
+    if(type==='skills'){
+      const t=current(db),cloud=t.model.startsWith('api:')
+      const list=eligible(state(),t.agent,cloud).filter(x=>(x.name+x.source).toLowerCase().includes(term.toLowerCase()))
+      $('pick').hidden=false
+      $('pick').innerHTML=btn('choose',cloud?'不使用技能':'跟随默认','','skills:','')+
+        (cloud?btn('choose','自动匹配','Sparkles','skills:*',''):'')+
+        list.map(x=>btn('choose',x.name,'Blocks','skills:'+x.id,'')).join('')+
+        btn('jump','管理技能','ArrowUpRight','skills','')
+      return
+    }
     $('pick').hidden=false
     $('pick').innerHTML=btn('choose',type==='tools'?'不调用工具':'自动', '', type+':','')+state()[type].filter(x=>x.on).map(x=>btn('choose',x.name,'',type+':'+x.id,'')).join('')
   }
@@ -203,6 +216,7 @@ export function conversations(api){
       const a=active(s,'agents',agent)
       if(t.tool==='none'&&a.tool)throw Error('本会话已禁用工具。')
       if(!['none','auto'].includes(t.tool)&&a.tool!==t.tool)throw Error('这个助手没有绑定所选工具。')
+      if(t.skill)check(eligible(s,t.agent,false).some(x=>x.id===t.skill),'技能已停用或未绑定，请重新选择')
       const result=run(s,agent,q,t.skill)
       if(result.answer)return {text:result.answer,source:result.source}
       return {text:result.title+'\n\n'+result.body,source:result.source,record:{q,agent,skill:t.skill,tool:t.tool}}
@@ -211,15 +225,19 @@ export function conversations(api){
   }
   async function send(t,q,end){
     if(!q||pending.has(t.id))return
+    api.freshConfig()
     const cloud=t.model.startsWith('api:'),demo=t.model==='demo'
     const external=t.model.startsWith('api:')||t.model==='demo'
     const model=t.model.slice(4)
     const history=context({messages:t.messages.slice(0,end)})
-    let code
+    let code,command=q,review=''
     if(cloud){
       if(!lab)throw Error('此站未接通模型')
       check(selectable(model),'此模型已隐藏，请切换模型或在管理中心恢复')
-      if(!confirm('将向 '+nameOf(model)+'（'+model+'）发送本条问题和本会话最近 '+history.length+' 条通用问答，可能产生费用。继续？'))return
+      const skill=compose(state(),t,q)
+      command=skill.text
+      review=skill.review
+      if(!confirm((review?'即将附加以下技能文本（仅本次，不追加到历史上下文）\n'+review+'\n\n':'')+'将向 '+nameOf(model)+'（'+model+'）发送本条问题和本会话最近 '+history.length+' 条通用问答，可能产生费用。继续？'))return
       code=prompt('输入本机实验临时口令，请勿填写 API 密钥')
       if(!code)return
     }
@@ -235,12 +253,12 @@ export function conversations(api){
         reply=t.messages.at(-1)
         save();paint()
         const signal=controller.signal
-        const parts=demo?sample(signal):readAnswer({model,history,command:q,approved:true,accessCode:code},signal)
+        const parts=demo?sample(signal):readAnswer({model,history,command,approved:true,accessCode:code},signal)
         for await(const part of parts){
           signal.throwIfAborted()
           if(part.done){
-            question.general=reply.general=cloud
-            reply.source=demo?'模拟输出 · 未调用 API':model+(part.tokens?' · '+part.tokens+' tokens':'')
+            question.general=reply.general=cloud&&!review
+            reply.source=demo?'模拟输出 · 未调用 API':model+(review?' · 已附加技能':'')+(part.tokens?' · '+part.tokens+' tokens':'')
             break
           }
           reply.text+=part.delta
@@ -322,6 +340,7 @@ export function conversations(api){
             if(models.length)status='服务端已配置 '+models.length+' 个模型，本次进程剩余 '+remaining+' 次。实际连通性以发送结果为准。'
           }
           return show('会话模型',note(status)+btn('jump','模型管理','Cpu','models')+'<label>模型<select name=model>'+opts(choices,t.model)+'</select></label><label><input type=checkbox name=default style="width:auto"> 设为新对话默认模型</label>'+note('通用问答仅发送当前会话最近 12 条通用消息，包含之前所选模型的回答。不会调用工具或写入应用。'),fd=>{
+            if(t.model!==fd.get('model'))t.skill=''
             t.model=fd.get('model')
             if(fd.has('default'))db.defaultModel=t.model
             save();modal.close();paint()
@@ -333,7 +352,7 @@ export function conversations(api){
           if(type==='agents'){t.agent=id||'auto';t.skill='';t.tool='auto'}
           if(type==='skills')t.skill=id
           if(type==='tools')t.tool=id||'none'
-          t.draft=t.draft.replace(/[/／@]$/,'');save();paint();$('question').focus();return
+          t.draft=type==='skills'?t.draft.replace(/(^|\s)[/／][^\s/]*$/,'$1'):t.draft.replace(/@$/,'');save();paint();$('question').focus();return
         }
         case 'apply':{
           const {k,id,action,before}=m.proposal
