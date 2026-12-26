@@ -1,3 +1,4 @@
+import {vault} from './vault.mjs'
 import {available,discover,ledger} from './registry.mjs'
 import {streamAnswer} from './stream.mjs'
 // No automatic external calls. Only /ai and /feishu cross a trust boundary.
@@ -48,22 +49,28 @@ export async function feishuSearch(term){
   return rows.map((row,i)=>[String(i+1)+'. '+row.title,row.url].filter(Boolean).join('\n')).join('\n\n')||'未找到匹配文档'
 }
 
-export function connectors(env=process.env,model=responsesPlanner(env.LAB_MODEL,env.LAB_MODEL_KEY),search=feishuSearch,send=fetch) {
-  const enabled={ai:!!(env.LAB_MODEL && env.LAB_MODEL_KEY),
+export function connectors(env=process.env,model=responsesPlanner(env.LAB_MODEL,env.LAB_MODEL_KEY),search=feishuSearch,send=fetch,store=vault(env)) {
+  const enabled={ai:!store&&!!(env.LAB_MODEL && env.LAB_MODEL_KEY),
     feishu:!!(env.LAB_LARK_CLI&&env.LAB_LARK_APP_ID&&env.LAB_LARK_SECRET&&env.LAB_LARK_UAT)}
   const usage=ledger()
-  const code=enabled.ai||enabled.feishu||env.LAB_DEEPSEEK_KEY?randomUUID():null
+  const code=store||enabled.ai||enabled.feishu||env.LAB_DEEPSEEK_KEY?randomUUID():null
+  const list=()=>store?store.report().profiles.map(p=>p.id):available(env)
   let remaining=3
   return {code,enabled,async route(input,local,signal){
-    if(input?.action==='modelReport')return {models:available(env),remaining,usage:usage.report(),
-      providers:[...(env.LAB_MODEL_KEY?['OpenAI']:[]),...(env.LAB_DEEPSEEK_KEY?['DeepSeek']:[])]}
+    if(['limit','saveProfile','removeProfile'].includes(input?.action)){
+      if(!store||input.approved!==true||input.accessCode!==code)reject(403,'需要启用加密存储并输入本机口令')
+      return store.change(input)
+    }
+    if(input?.action==='modelReport')return {models:list(),remaining,usage:usage.report(),vault:store?.report(),
+      providers:store?[]:[...(env.LAB_MODEL_KEY?['OpenAI']:[]),...(env.LAB_DEEPSEEK_KEY?['DeepSeek']:[])]}
     if(input?.action==='discover'){
+      if(store)reject(403,'加密配置模式不使用环境变量连接测试')
       if(!code||input.accessCode!==code||input.approved!==true)reject(403,'未授权连接测试')
       try{return {ids:await discover(env,input.provider,send)}}catch{reject(502,'无法读取模型列表，请核对服务端密钥和网络')}
     }
-    if(input?.action==='modelList')return {models:available(env),remaining}
+    if(input?.action==='modelList')return {models:list(),remaining}
     if(input?.action==='chat'||input?.action==='stream'){
-      if(input.action==='stream'&&!available(env).includes(input.model))reject(403,'模型未列入服务端许可清单')
+      if(input.action==='stream'&&!list().includes(input.model))reject(403,'模型未列入服务端许可清单')
       if((input.action==='chat'&&!enabled.ai) || !code || input.accessCode!==code || input.approved!==true)reject(403,'通用模型未配置或未授权')
       const {history,command}=input
       if(!Array.isArray(history)||history.length>12||typeof command!=='string'||!command.trim()||command.length>3000||
@@ -71,7 +78,18 @@ export function connectors(env=process.env,model=responsesPlanner(env.LAB_MODEL,
         reject(422,'请检查消息格式和长度')
       if(remaining<=0)reject(429,'本进程试用额度已用完')
       remaining--
-      if(input.action==='stream')return usage.track(input.model,streamAnswer(env,input,signal,send))
+      if(input.action==='stream'){
+        let profile
+        try{profile=store?.reserve(input.model,history,command)}catch(err){remaining++;throw err}
+        const parts=streamAnswer(env,input,signal,send,profile)
+        async function* settle(){
+          for await(const part of parts){
+            if(part.done)profile?.settle(part.usage)
+            yield part
+          }
+        }
+        return usage.track(input.model,settle())
+      }
       try{
         const response=await send('https://api.openai.com/v1/responses',{
           method:'POST',redirect:'error',signal:AbortSignal.timeout(25000),
