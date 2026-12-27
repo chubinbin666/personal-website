@@ -129,3 +129,4 @@ body:has(#chat.dock:not([hidden])){overflow:auto}
 }
 @media(max-width:800px){#chat:not(.reveal) .library{display:none}}
 .bubble pre{max-width:100%;overflow:auto;background:#f5f5f3;padding:14px;border-radius:12px}.bubble code b{color:#a24823}.user .bubble>div{display:inline}.user .bubble button{margin:0 0 0 8px;padding:2px}
+.space button{margin:3px;padding:8px 11px}.space h3{margin:22px 0 5px}.space progress{width:100%;accent-color:#357867}.space .grow{overflow-wrap:anywhere}.space [role=status]{color:#176553}.space p{line-height:1.65}.space .line{flex-wrap:wrap}
