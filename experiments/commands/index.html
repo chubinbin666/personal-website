@@ -1,0 +1,182 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CBB Home · 指令实验室</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f7fb;color:#1e2941;font:16px/1.6 system-ui,sans-serif}
+header,nav,form{display:flex;align-items:center;gap:10px}header{background:white;border-bottom:1px solid #e1e6ee;padding:16px 5%;justify-content:space-between;flex-wrap:wrap}
+form{flex:1;max-width:760px}button,input,textarea{font:inherit;color:inherit;border:1px solid #dce2ed;border-radius:10px;padding:9px 13px;background:white;min-width:0}
+input,textarea{width:100%}button{cursor:pointer;white-space:nowrap}button:hover{border-color:#665de1}button:disabled{opacity:.55}
+.primary{background:#514ed7;color:white;border:0}main{max-width:1100px;margin:32px auto;padding:0 18px}
+small,label{color:#68778f}section,aside{background:white;padding:24px;border:1px solid #e1e6ee;border-radius:16px;min-width:0}
+.grid{display:grid;grid-template-columns:1fr 2fr;gap:18px}nav{flex-wrap:wrap}h2{margin:0 0 16px;font-size:20px}
+#list button{display:block;text-align:left;width:100%;margin:8px 0;overflow-wrap:anywhere;white-space:normal}
+#result{white-space:pre-wrap;overflow-wrap:anywhere}textarea{min-height:310px;resize:vertical}label{display:block;margin:14px 0}
+#message{color:#4947bc;min-height:26px}
+@media(max-width:730px){form{order:3;flex-basis:100%}.grid{display:flex;flex-direction:column-reverse}main{margin:16px auto}section,aside{padding:16px}}
+</style>
+<header><b>CBB Home</b><form><input aria-label="顶部指令" placeholder="写笔记，或生成老君山攻略…" maxlength="4000" required><button class="primary">发送</button></form><small>本地实验 · 仅用示例资料</small></header>
+<main><nav><button data-q="笔记：周末计划：周六带相机去散步">试写笔记</button><button data-q="增加一份老君山旅游攻略">老君山攻略</button><button data-q="查询老君山行前资料">查询 MCP</button></nav>
+<section style="margin-top:16px;padding:14px">
+<nav><strong>旅行示例库</strong><small id="accessState"></small>
+<button id="http">授权 HTTP 只读</button><button id="stdio">授权 stdio 只读</button><button id="off">撤销授权</button></nav>
+<label><input style="width:auto" type="checkbox" id="enhance"> 使用技能 <b id="skillName"></b></label>
+<details><summary>管理 Skill</summary>
+<small>仅解析文本模板。首部依次填写 ---、name: 英文名、description: 说明、---（每项单独一行）。正文保留 {{route}} 和 {{checklist}} 各一次，或改为笔记模板 {{title}} 和 {{body}} 各一次。</small>
+<input type="file" id="skillFile" accept=".md" aria-label="导入技能">
+<pre id="skillPreview" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+<button id="enableSkill" hidden>确认启用</button><button id="resetSkill">恢复内置技能</button></details></section>
+<details style="margin:14px 0"><summary>外部连接（默认关闭）</summary>
+<p id="connections"></p><small>/ai 加指令将向模型发送文字，可能计费。/飞书 加关键词仅搜索飞书标题，不交给模型。</small>
+<label>本机临时口令（不要填写 API 密钥）<input id="unlock" type="password" autocomplete="off"></label></details>
+<p role="status" id="message"></p>
+<div class="grid"><aside><h2>已归档</h2><div id="list"></div></aside>
+<section><div id="result">在顶部输入一句话，先预览，再决定是否归档。</div>
+<div id="editor" hidden><small id="path"></small><label>标题<input maxlength="100" id="title"></label><label>正文<textarea id="body" maxlength="8000"></textarea></label>
+<nav><button class="primary" id="commit">确认保存</button><button id="revise">重新预览</button><button id="cancel">取消</button></nav></div></section></div><section id="site" style="margin-top:18px">
+<h2>独立应用 · 旅行</h2>
+<p id="siteStatus" role="status"></p>
+<nav><button data-version="0">检查 1.0</button><button data-version="1">检查 1.1</button>
+<button data-action="rollback" id="rollback" hidden>回退</button>
+<button data-action="toggle" id="toggle" hidden>停用</button></nav>
+<label>导入已登记的测试清单<input id="import" type="file" accept=".json"></label>
+<pre id="manifest" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+<button class="primary" id="approve" data-action="install" hidden>确认安装</button>
+<iframe hidden title="独立旅行站" sandbox style="width:100%;height:280px;border:0"></iframe>
+<a id="external" hidden target="_blank" rel="noreferrer">无法嵌入？独立打开旅行站 ↗</a>
+</section></main>
+<script>
+const $=id=>document.getElementById(id), form=document.querySelector('form'), input=form.elements[0]
+let draft, busy=false
+const say=text=>$('message').textContent=text
+async function call(action,data={}){
+  const response=await fetch('/commands',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,action})})
+  const value=await response.json()
+  if(!response.ok)throw Error(value.error)
+  return value
+}
+async function guard(fn, saving=false){
+  if(busy)return
+  busy=true
+  document.querySelectorAll('button,input,textarea').forEach(el=>el.disabled=true)
+  try{await fn()}catch(error){say(error.message+(saving?' · 请重试或刷新核对保存结果。':''))}
+  finally{
+    busy=false
+    document.querySelectorAll('button,input,textarea').forEach(el=>el.disabled=false)
+    check()
+  }
+}
+function check(){
+  if(!draft)return
+  $('commit').disabled=$('body').value!==draft.body||$('title').value!==draft.title
+  if($('commit').disabled)say('内容已修改，请重新预览。')
+}
+$('editor').oninput=check
+function preview(d){
+  draft=d
+  sessionStorage.labDraft=d.id
+  $('editor').hidden=false
+  $('result').hidden=true
+  $('path').textContent=d.destination+' · 预览 '+d.revision
+  $('title').value=d.title
+  $('body').value=d.body
+  say('尚未归档 · 确认前可编辑')
+}
+function show(row){
+  draft=null
+  sessionStorage.removeItem('labDraft')
+  $('editor').hidden=true
+  $('result').hidden=false
+  $('result').textContent=row?row.title+'\n\n'+row.body:'已取消，未写入记录。'
+}
+async function refresh(){
+  const rows=await call('list')
+  $('list').textContent=rows.length?'':'还没有记录'
+  rows.forEach(row=>{
+    const b=document.createElement('button')
+    b.textContent=row.title
+    b.onclick=()=>draft?say('请先保存或取消当前草稿'):show(row)
+    $('list').append(b)
+  })
+}
+form.onsubmit=event=>{
+  event.preventDefault()
+  if(draft)return say('当前草稿仍在，请先保存或取消。')
+  guard(async()=>{
+    say('正在处理…')
+    const command=input.value.trim()
+    const skill=$('enhance').checked && (skillTarget==='notes'?command.includes('笔记'):/老君山.*(攻略|路线)/.test(command)) ? skillTarget : null
+    const request={command,skill}
+    const external=command.match(/^\/(ai|feishu|飞书)(?:\s|$)/i)
+    if(external){
+      if(!$('unlock').value)return say('请先检查外部连接并填写本机口令。')
+      const dest=external[1].toLowerCase()==='ai'?'OpenAI 模型（可能收费）':'飞书搜索'
+      if(!confirm('确认发送以下内容到'+dest+'？\n'+command))return say('已取消，未外发。')
+      request.approved=true
+      request.accessCode=$('unlock').value
+    }
+    const response=await call('draft',request)
+    if(response.state==='answer'){
+      show({title:response.source,body:response.text})
+      say('已查询 · 未写入记录')
+    } else preview(response)
+  })
+}
+document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{input.value=b.dataset.q;form.requestSubmit()})
+function ref(){return {id:draft.id,token:draft.token,revision:draft.revision}}
+$('revise').onclick=()=>guard(async()=>preview(await call('revise',{...ref(),title:$('title').value,body:$('body').value})))
+$('cancel').onclick=()=>guard(async()=>{
+  await call('cancel',ref())
+  show(null)
+  say('草稿已取消')
+})
+$('commit').onclick=()=>guard(async()=>{
+  const row=await call('commit',{...ref(),confirm:true,request:draft.id+'-'+draft.revision})
+  show(row)
+  say('已保存到 '+row.destination)
+  await refresh()
+},true)
+let skillTarget='travel'
+function settings(data){
+  skillTarget=data.target
+  $('connections').textContent='模型 '+(data.enabled.ai?'已配置':'未配置')+' · 飞书 '+(data.enabled.feishu?'已配置':'未配置')
+  $('accessState').textContent=data.mode==='off'?'未授权':data.mode+' · 已授权只读'
+  $('skillName').textContent=data.skill
+}
+for(const mode of ['off','http','stdio']){
+  $(mode).onclick=()=>guard(async()=>{
+    settings(await call('access',{mode}))
+    say(mode==='off'?'已停止新查询，已生成的草稿仍保留。':'已授权本机示例库。')
+  })
+}
+let source=null
+$('skillFile').onchange=()=>guard(async()=>{
+  $('enableSkill').hidden=true
+  $('skillPreview').textContent=''
+  const file=$('skillFile').files[0]
+  if(!file)return
+  if(file.size>12000)throw Error('文件过大')
+  source=await file.text()
+  const parsed=await call('inspectSkill',{source})
+  $('skillPreview').textContent=[parsed.name,parsed.description,parsed.template].join('\n')
+  $('enableSkill').hidden=false
+})
+for(const id of ['enableSkill','resetSkill']){
+  $(id).onclick=()=>guard(async()=>{
+    settings(await call('useSkill',{source:id==='resetSkill'?null:source}))
+    $('enableSkill').hidden=true
+    $('skillPreview').textContent=''
+    $('skillFile').value=''
+    $('enhance').checked=true
+    say('已更新技能，下一次匹配指令时使用。')
+  })
+}
+guard(async()=>{
+  settings(await call('settings'))
+  await refresh()
+  const id=sessionStorage.labDraft
+  if(!id)return
+  const status=await call('status',{id})
+  if(status.state==='preview')preview(await call('read',{id}))
+  else show(status.record)
+})
+/*INSTALL*/
+</script></html>
