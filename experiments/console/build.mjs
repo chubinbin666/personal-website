@@ -4,7 +4,7 @@ import {fileURLToPath} from 'node:url'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const out=resolve(process.argv[2]||'dist')
 mkdirSync(out,{recursive:true})
-for(const path of ['index.html','style.css','main.mjs','chat.mjs','output.mjs','model-center.mjs','profile-form.mjs','skill-kit.mjs','chat-store.mjs','chat.css','state.mjs','assets','../commands/templates.mjs','../commands/adapters.mjs']){
+for(const path of ['index.html','style.css','main.mjs','chat.mjs','output.mjs','model-center.mjs','profile-form.mjs','skill-kit.mjs','mcp-panel.mjs','chat-store.mjs','chat.css','state.mjs','assets','../commands/templates.mjs','../commands/adapters.mjs']){
   cpSync(path,out+'/'+path.split('/').pop(),{recursive:true})
 }
 const templates=['notes','travel'].map(name=>readFileSync('../commands/skills/'+name+'/SKILL.md','utf8'))
