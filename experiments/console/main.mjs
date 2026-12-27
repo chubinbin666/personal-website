@@ -1,3 +1,4 @@
+import {addWeekly} from './weekly.mjs'
 import {connect,audit,links} from './mcp-panel.mjs'
 import {center} from './model-center.mjs'
 import {conversations} from './chat.mjs'
@@ -381,7 +382,7 @@ document.addEventListener('submit',ev=>{
     else say('请输入指令或用 / 选择技能')
   }catch(error){say(error.message)}
 })
-const chats=conversations({freshConfig:()=>check(savedSnapshot===localStorage.getItem(key),"配置已变更，请刷新后再发送"),state:()=>s,e,icon,mark,show,say,go,modal,opts,lab,handle,preview,download,
+const chats=conversations({saveWeekly:record=>persist('已保存本机周报',d=>addWeekly(d,record)),freshConfig:()=>check(savedSnapshot===localStorage.getItem(key),"配置已变更，请刷新后再发送"),state:()=>s,e,icon,mark,show,say,go,modal,opts,lab,handle,preview,download,
   makeSkill:target=>editor('',{name:target==='notes'?'周报笔记':'旅行攻略',source:bundle.templates[target==='notes'?0:1]})})
 let savedSnapshot=localStorage.getItem(key)
 render()

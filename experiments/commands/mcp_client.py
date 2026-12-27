@@ -16,6 +16,14 @@ async def endpoint(cfg):
         from http_lookup import fixture, service
 
         @service.tool()
+        def search_work_logs(query: str) -> str:
+            """按时间范围查询虚构工作记录，未连接飞书。"""
+            return ("【模拟工作记录】" + query + "\n"
+                    "周一：完成移动端目录交互调整。\n"
+                    "周三：修复编辑器换行跳转问题，复测通过。\n"
+                    "周五：整理测试清单，真实设备复核待完成。")
+
+        @service.tool()
         def add_reminder(text: str) -> str:
             """模拟写入，仅返回回执，不保存真实提醒。"""
             return "模拟提醒已确认（未持久化）：" + text
