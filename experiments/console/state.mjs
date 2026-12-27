@@ -75,6 +75,7 @@ export function validate(s,type,row){
     }
   }
   if(type==='agents'){
+    check(row.connections===undefined||Array.isArray(row.connections)&&row.connections.every(id=>s.tools.some(x=>x.id===id&&!x.local)),'MCP 绑定无效')
     check(!row.extra||Array.isArray(row.extra),'技能绑定格式不正确')
     check(bindings(row).length<=5,'每个智能体最多绑定 5 个技能')
     for(const id of row.extra||[]){
@@ -89,7 +90,12 @@ export function validate(s,type,row){
     if(!row.local)row.url=safeUrl(row.url)
   }
   if(type==='models')check(row.model&&Number.isFinite(row.budget)&&row.budget>=0,'请检查模型 ID 和预算')
-  if(type==='tools')check(row.tools.trim(),'请至少列出一个工具')
+  if(type==='tools'){
+    check(typeof row.tools==='string'&&row.tools.length<=3000,'请检查工具列表')
+    if(row.local)check(row.tools.trim(),'请至少列出一个工具')
+    else check(row.tools.split(/\s+/).every(n=>!n||/^[\w.-]{1,100}$/.test(n)),'工具名请每行填写一个英文标识')
+    check(row.write===undefined||typeof row.write==='boolean','写入授权无效')
+  }
   if(['tools','models'].includes(type)&&!row.local&&row.url)row.url=safeUrl(row.url)
   return row
 }
@@ -105,5 +111,7 @@ export function importConfig(type,data){
   check(entries.length===1,'每次导入一个 mcpServers 配置')
   const [name,item]=entries[0]
   check(item&&Object.keys(item).every(k=>['url','tools','type'].includes(k)),'不可导入认证、请求头或脚本')
-  return {name,url:safeUrl(item.url),tools:(item.tools||[]).join('\n'),allow:false}
+  check(!item.type||['http','streamable-http'].includes(item.type),'仅支持 Streamable HTTP')
+  check(!item.tools||Array.isArray(item.tools)&&item.tools.every(n=>typeof n==='string'),'工具列表格式无效')
+  return {name,on:false,write:false,url:safeUrl(item.url),tools:(item.tools||[]).join('\n'),allow:false}
 }

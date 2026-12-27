@@ -1,3 +1,5 @@
+import {mcpGateway} from './mcp-gateway.mjs'
+const mcp=mcpGateway()
 import {serveConsole} from '../console/console-route.mjs'
 import {createServer} from 'node:http'
 import {readFileSync} from 'node:fs'
@@ -16,6 +18,7 @@ const run = gateway(createService(),planner)
 let origin, current=null, previous=null, disabled=false
 async function dispatch(input,signal) {
   switch(input?.action) {
+    case 'mcpList':case 'mcpCall':case 'mcpLog':return mcp.route(input,signal)
     case 'access':
       if(!['http','stdio','off'].includes(input.mode))throw Error('invalid mode')
       actor.grantVersion++
@@ -98,6 +101,7 @@ server.listen(Number(process.env.PORT||8789),'127.0.0.1',()=>{
     origin='http://127.0.0.1:'+child.address().port
     console.log(home)
     if(providers.code)console.error('外部调用临时口令（仅限本机，请勿分享）',providers.code)
+    if(mcp.code)console.error('MCP 临时口令（仅限本机）',mcp.code)
   })
 })
 
