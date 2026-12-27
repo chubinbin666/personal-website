@@ -31,7 +31,7 @@ export function mcpGateway(env=process.env,call=sdk){
     check(!cfg.tokenEnv||(/^LAB_MCP_TOKEN_[A-Z0-9_]+$/.test(cfg.tokenEnv)&&env[cfg.tokenEnv]),'MCP 凭据未配置')
     hosts.set(u.href,{read,write,token:cfg.tokenEnv?env[cfg.tokenEnv]:''})
   }
-  if(env.LAB_MCP_DEMO==='1')hosts.set(fixtureURL,{fixture:true,read:['lookup'],write:['add_reminder']})
+  if(env.LAB_MCP_DEMO==='1')hosts.set(fixtureURL,{fixture:true,read:['lookup','search_work_logs'],write:['add_reminder']})
   return {code:hosts.size?code:null,async route(x,signal){
     if(x.action==='mcpLog')return {events}
     const host=hosts.get(x.url)
