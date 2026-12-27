@@ -25,6 +25,7 @@ with sync_playwright() as pw:
         def c(t):p.get_by_text(t,exact=True).last.click()
         def nav(t):
             if w<=800:p.locator('header [data-act=menu]').click()
+            if t in ('MCP 连接','Skills','模型管理','智能体') and p.locator('aside .manage:not([open])').count():p.click('aside .manage summary')
             p.locator('aside').get_by_text(t,exact=True).click()
             assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
         c('规划老君山之旅')

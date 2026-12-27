@@ -22,8 +22,10 @@ export async function center(el,{e,show,say,open}){
   const {models,providers,usage,remaining,vault}=data
   function draw(){
     const prefs=preferences()
-    el.innerHTML='<h2>对话模型</h2><p>本机服务本次还可生成 '+remaining+' 次。用量仅统计本进程的流式对话，重启清零。</p>'+
+    el.innerHTML='<h2>对话模型</h2><p>本机服务本次还可生成 '+remaining+' 次。下方模型卡片统计本次启动后的流式请求。</p>'+
       (vault?'<p><b>'+e(vault.month)+' · 已用及预留 ¥'+vault.spent.toFixed(6)+' / ¥'+vault.cap+'</b></p>'+
+        '<p>今日已用及预留 ¥'+vault.today.toFixed(6)+(vault.daily==null?' · 仅限月预算':' / ¥'+vault.daily)+'</p>'+
+        '<details><summary>本月用量明细 · 本机保存</summary>'+vault.usage.map(r=>'<p>'+e(r.model)+' · '+r.calls+' 次 · 输入 '+r.input+' / 输出 '+r.output+' tokens · 含预留 ¥'+(r.spent/1e6).toFixed(6)+' · 待核对 '+r.unknown+' 次</p>').join('')+'<small>自 V5.6 起按请求日期及当时单价记录。未返回用量时保留预留金额。</small></details>'+
         button('saveProfile','','添加对话模型')+' '+button('limit','','月度预算')+'<p>密钥加密保存于本机服务。模型与预算由连接此服务的设备共享。</p>':
       (providers.map(p=>button('test',p,'测试连接 · '+p)).join(' ')||'<p>尚未配置服务端密钥，请先查看接入步骤。</p>')+
       ' '+button('help','','接入步骤'))+' '+button('refresh','','刷新用量')+
@@ -32,7 +34,7 @@ export async function center(el,{e,show,say,open}){
         return '<div class="line"><div class="grow"><b>'+e(nameOf(id))+'</b><p>'+e(id)+' · '+(cfg.hidden?'已隐藏':'可选择')+'</p>'+
           '<small>'+(u?.calls||0)+' 次 · 输入 '+(u?.input||0)+' / 输出 '+(u?.output||0)+' tokens · '+estimate(u,profile||cfg)+
           (u?.unknown?' · 另有 '+u.unknown+' 次用量未知':'')+'</small><p>'+
-          (profile?button('saveProfile',id,'密钥与单价')+' '+button('removeProfile',id,'删除模型'):button('price',id,'名称与单价'))+' '+button('hide',id,cfg.hidden?'恢复选择':'从选择器隐藏')+
+          (profile?button('probe',id,'测试生成')+' '+button('saveProfile',id,'密钥与单价')+' '+button('removeProfile',id,'删除模型'):button('price',id,'名称与单价'))+' '+button('hide',id,cfg.hidden?'恢复选择':'从选择器隐藏')+
           (cfg.hidden?'':' '+button('use',id,'新建对话'))+'</p></div></div>'
       }).join('')+'<p class="muted">按当前单价估算，未计缓存折扣或未知用量。以厂商账单为准。</p>'
   }
@@ -61,6 +63,24 @@ export async function center(el,{e,show,say,open}){
         return
       }
       if(!models.includes(id))return
+      if(op==='probe'){
+        const profile=vault.profiles.find(x=>x.id===id)
+        return show('测试生成 · '+id,'<p>仅发送「只回复 OK」，不会附加历史、记忆或工具。消耗一次试用次数，可能产生费用。测试失败也可能保留预留金额。</p><p>'+e(profile.url)+'</p><label>终端临时口令<input required type=password name=accessCode autocomplete=off></label>',async fd=>{
+          const form=document.getElementById('edit'),button=form.querySelector('button.primary')
+          if(button.disabled)return
+          button.disabled=true
+          button.textContent='正在测试…'
+          form.elements.accessCode.value=''
+          try{
+            const r=await getReport('probe',{approved:true,accessCode:fd.get('accessCode'),model:id,version:profile.version})
+            if(form.isConnected&&form.closest('dialog').open)show('已收到完整回复','<p>'+r.elapsed+' ms · '+(r.usage?'输入 '+r.usage.input+' / 输出 '+r.usage.output+' tokens':'未报告用量，保留预留金额')+'</p>')
+          }catch(err){
+            form.querySelector('#error').textContent=err.message
+            button.disabled=false
+            button.textContent='重新测试'
+          }finally{await center(el,{e,show,say,open}).catch(()=>say('请刷新核对用量'))}
+        },'确认测试')
+      }
       if(op==='use')return open(id)
       if(op==='hide')return patch({hidden:selectable(id)})
       if(op==='price'){

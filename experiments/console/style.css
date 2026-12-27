@@ -85,3 +85,13 @@ iframe#notes{position:fixed;top:68px;left:var(--rail);width:calc(100% - var(--ra
 #modal fieldset label{display:flex;align-items:center;gap:8px}
 #modal details{padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 #modal summary{cursor:pointer}
+.manage summary{cursor:pointer;padding:12px 14px;font-weight:600;color:#505e73}
+.manage button{width:100%}
+.lesson p{line-height:1.7;color:#59677a;flex:1}
+.lesson small{color:#415dba;font-weight:600}
+.lesson{display:flex;flex-direction:column;align-items:flex-start}
+.guideList{overflow-wrap:anywhere}
+#chat .library{overflow-y:auto}
+#chat .library .recent{min-height:120px}
+#chat .library>button{flex-shrink:0}
+@media(max-width:800px){#chat .library>button.plain{padding-block:9px}.lesson p{margin-top:0}}

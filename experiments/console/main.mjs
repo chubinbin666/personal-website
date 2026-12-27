@@ -21,6 +21,7 @@ const flex=t=>'<div class=flex>'+t+'</div>'
 const small=t=>'<small>'+e(t)+'</small>'
 const line=(n,desc,action,id,ico,i)=>'<button class=line data-act="'+action+'" data-id="'+e(id)+'">'+mark(ico,i)+'<div class=grow><b>'+e(n)+'</b>'+small(desc)+'</div>'+icon('ChevronRight')+'</button>'
 let s=JSON.parse(localStorage.getItem(key)||'null')||initial()
+let lastArchive=''
 let page='home',selected='',text='',override='',formAction,timer
 const get=(t,id)=>s[t].find(x=>x.id===id)
 const item=id=>get(page,id)
@@ -62,11 +63,13 @@ function go(p,id=''){
 function render(){
   const links=types.map((t,i)=>nav(t,names[i],icons[i]))
   const appLinks=s.apps.filter(x=>x.on).map(x=>B(x.name,'app',x.id,x.id==='notes'?'NotebookPen':x.id==='travel'?'Map':'Globe',page==='open'&&selected===x.id?'active':'')).join('')
-  $('shell').innerHTML='<aside><div class=brand>'+mark('Layers')+'<span>CBB Home</span></div>'+nav('home','工作台','House')+B('智能对话','chat','','Sparkles')+B('历史对话','history','','History')+nav('records','已归档','Folder')+'<small>我的应用</small>'+appLinks+links.pop()+'<small>智能中心</small>'+links.join('')+'<div style="flex:1;min-height:24px"></div>'+nav('logs','操作记录','History')+nav('settings','设置','Settings')+'</aside><main><header>'+B('','menu','','PanelLeft','plain')+
+  $('shell').innerHTML='<aside><div class=brand>'+mark('Layers')+'<span>CBB Home</span></div>'+nav('home','工作台','House')+B('智能对话','chat','','Sparkles')+B('历史对话','history','','History')+nav('records','已归档','Folder')+nav('learn','使用指南','FileText')+'<small>我的应用</small>'+nav('property','房产','House')+appLinks+links.pop()+'<details class=manage '+(types.slice(0,4).includes(page)?'open':'')+'><summary>智能管理</summary>'+links.join('')+'</details>'+'<div style="flex:1;min-height:24px"></div>'+nav('logs','操作记录','History')+nav('settings','设置','Settings')+'</aside><main><header>'+B('','menu','','PanelLeft','plain')+
   '<form id=command>'+icon('Sparkles')+'<input id=q maxlength=2000 placeholder="问点什么，/ 选技能" aria-label="指令" value="'+e(text)+'"><select aria-label="智能体" id=agent>'+opts(s.agents,s.current)+'</select><button class=primary aria-label="发送">'+icon('ArrowUp')+'</button></form><div class="tag pc">本机体验</div>'+B('','new','','Plus','plain')+'</header><article id=view></article></main>'
   document.querySelector('[data-act=menu]').setAttribute('aria-label','导航')
   document.querySelector('[data-act=new]').setAttribute('aria-label','新建')
   $('view').innerHTML=view()
+  if(page==='property')$('q').placeholder='添加电视、查询清单或移动设备'
+  if(page==='open'&&selected==='travel')$('q').placeholder='试试「生成老君山攻略」'
   if(page==='skills'){
     const filter=()=>{
       const term=$('filterSkills').value.trim().toLowerCase()
@@ -139,7 +142,31 @@ function card(x){
     (page==='models'&&x.on&&x.id!==s.model?b('设默认','default'):'')+
     (page==='skills'||page==='apps'&&!x.local?b('导出','export'):'')+b(x.on?'停用':'启用','toggle')+(page==='skills'&&x.history?.length?b('版本记录','versions')+b('回退','previousSkill'):x.previous?b('回退','rollback'):'')+(!x.local?b('删除','delete'):'')+'</div></section>'
 }
+const examples=['客厅新增一台海信电视','生成老君山攻略','创建旅行攻略技能','如何接入飞书 MCP？','查看家电清单','修改旅行行前清单技能']
+function learn(){
+  const tasks=[
+    ['房产','记下新买的电视','核对品牌和房间，点「确认新增」，再打开房产清单。可在原对话撤销。'],
+    ['旅行','做一份老君山攻略','预览草稿，编辑标题和正文，确认归档后在旅行中查看。路线是示例。'],
+    ['Skill','创建旅行模板','核对模板并保存。在智能体中编辑旅行规划师，绑定技能，聊天时输入 / 选择。'],
+    ['MCP','了解飞书连接','查看接入步骤。体验站不能登录飞书，可在连接向导中测试本地示例库。']]
+  return '<h1>想先试哪件事？</h1>'+info('模型对话中输入「/应用 查看家电清单」可在本机处理，不发给模型。每个示例会开启一段本地对话。示例仅存当前浏览器，请勿输入隐私或密钥。')+
+  '<div class=grid>'+tasks.map(([tag,title,hint],i)=>'<section class="card lesson"><small>'+tag+'</small><h3>'+title+'</h3><p>'+hint+'</p>'+B('试一试','example',String(i),'ArrowUpRight','primary')+'</section>').join('')+'</div>'+
+  '<h2>各模块怎么配合？</h2><div class="panel guideList">'+[
+    ['智能体','选一个分工，例如旅行规划师。它负责关联应用、技能和工具。','agents'],
+    ['技能','设置输出格式。在聊天中说「修改旅行行前清单技能」可打开编辑器。','skills'],
+    ['MCP 连接','提供外部资料。外部服务需单独授权。','tools'],
+    ['模型管理','决定谁来回答。在本机服务的对话模型区配置。仅登记地址不会连接模型。','models'],
+    ['应用管理','安装独立网页入口。添加链接不会自动获得网站数据权限。','apps'],
+    ['已归档','查找确认保存的草稿。专业笔记单独保存。','records']
+  ].map(([name,hint,id])=>line(name,hint,'nav',id,'ArrowUpRight',0)).join('')+'</div>'
+}
 function view(){
+  if(page==='learn')return learn()
+  if(page==='property'){
+    const items=chats.inventory()
+    return row('<h1>房产</h1>',B('添加电视示例','example','0','Plus','primary'))+info('在顶部说「客厅新增一台海信电视」，确认后清单会更新。修改或删除也需要确认。')+
+    '<h2>家电清单 · '+items.length+'</h2><div class="panel list">'+(items.map(x=>line(x.name,x.room+' · 家用电器','device',x.id,'House',0)).join('')||'<p>这里还没有设备。先添加一台示例电视。</p>')+'</div>'+B('在聊天里查看清单','example','4','Sparkles')
+  }
   if(page==='home')return home()
   if(page==='logs')return '<h1>操作记录</h1>'+info('仅保留此浏览器最近 100 次操作。记录不含指令正文。')+history()
   if(page==='settings')return '<h1>设置</h1>'+(lab?'<a href="/ai/">进入本机指令与授权服务</a>':'')+info('个人体验站 · 仅在当前浏览器保存，清理站点数据会移除记录。请勿输入密钥或个人隐私。')+B('切换应用导航','menu','','PanelLeft')+B('导出配置备份','backup','','Download')+B('恢复配置备份','restore','','Upload')+'<p>备份包含五个中心的配置。独立笔记与归档内容不包含在内。</p>'
@@ -153,10 +180,11 @@ function view(){
     info('导入 SKILL.md 或 CBB JSON 技能包。技能包默认停用。通用指令仅用于模型问答。')+
     '<div class="skillFilters"><input type=search id=filterSkills placeholder="搜索技能名称、说明或正文" aria-label="搜索技能"><select id=kind aria-label="分类"><option value="">全部分类</option><option>笔记</option><option>旅行</option><option>通用指令</option></select></div><div id=skillGrid class=grid>'+s.skills.map(card).join('')+'</div>'
   const tips=['选择一个智能体，在顶部直接使用。保存前需确认。','导入或编辑 SKILL.md 文本模板。输入 / 可临时切换。',lab?'服务端许可地址支持自动发现。导入后请先编辑权限并启用。':'此体验站只保存配置，外部调用需运行本机实验服务。','以下为智能体配置草稿。新建仅登记地址和预算，不会向此地址发送请求。','可导入清单或登记独立网站。外部网站在新标签打开，应用更新后可回退。']
-  return row('<h1>'+label(page)+'</h1>',flex((page==='tools'&&lab?B('调用记录','mcpLog','','History'):'')+(['skills','tools','apps'].includes(page)?B('导入','import','','Upload'):'')+B(page==='apps'?'安装应用':'新建','new',page,'Plus','primary')))+info(tips[types.indexOf(page)])+'<div class=grid>'+s[page].map(card).join('')+'</div>'
+  return row('<h1>'+label(page)+'</h1>',flex((page==='tools'?B('连接向导','wizard','','Cable'):'')+(page==='tools'&&lab?B('调用记录','mcpLog','','History'):'')+(['skills','tools','apps'].includes(page)?B('导入','import','','Upload'):'')+B(page==='apps'?'安装应用':'新建','new',page,'Plus','primary')))+info(tips[types.indexOf(page)])+'<div class=grid>'+s[page].map(card).join('')+'</div>'
 }
 function records(app){
-  return '<div class="panel list">'+(s.records.filter(x=>!app||x.app===app).map(x=>line(x.title,x.destination,'record',x.id,'FileText',0)).join('')||'<p>暂无归档</p>')+'</div>'
+  const last=s.records.find(x=>x.id===lastArchive&&(!app||x.app===app))
+  return (last?'<div class="panel">'+small('刚刚保存到本机 · '+last.destination)+flex(B('打开结果','record',last.id,'FileText')+B('撤销归档','undoArchive',last.id,'RotateCcw'))+'</div>':'')+'<div class="panel list">'+(s.records.filter(x=>!app||x.app===app).map(x=>line(x.title,x.destination,'record',x.id,'FileText',0)).join('')||'<p>暂无归档</p>')+'</div>'
 }
 function editor(id,seed={}){
   const original=item(id)
@@ -221,7 +249,9 @@ function preview(cmd,agent,chosen){
     check(record.title&&record.body,'请填写标题与正文')
     text='';override=''
     persist('已归档 · '+data.destination,d=>{d.records.unshift(record)})
-    go('records')
+    lastArchive=record.id
+    go(record.app==='travel'?'open':'records',record.app==='travel'?'travel':'')
+    say('已保存到本机 · '+record.title)
   },'确认归档')
 }
 function download(filename,body){
@@ -286,6 +316,15 @@ function handle(act,id){
   if(!['close','menu'].includes(act))check(savedSnapshot===localStorage.getItem(key),'请刷新以应用最新权限')
   const x=types.includes(page)?item(id):null
   switch(act){
+    case 'example':return chats.example(examples[Number(id)])
+    case 'wizard':return show('MCP 连接向导','<h3>1　确认来源</h3><p>从服务商获取官方 MCP 地址。请勿粘贴密钥。</p><h3>2　配置权限</h3><p>在连接页新建或编辑连接，只允许必要的只读工具，再到智能体中绑定。</p><h3>3　验证连接</h3><p>静态体验站只能检查外部配置格式。可先试旅行示例库，无需账号。</p>'+B('测试旅行示例库','tryCatalog','','Cable')+B('新建连接','new','tools','Plus'))
+    case 'tryCatalog':modal.close();return test(active(s,'tools','catalog'))
+    case 'device':{
+      const device=chats.inventory().find(x=>x.id===id)
+      check(device,'设备已变更，请刷新')
+      return show(device.name,info('房产 / 家电清单 · '+device.room)+['客厅','卧室','书房'].filter(r=>r!==device.room).map(room=>B('移到'+room,'moveDevice',id+'|'+room)).join('')+B('删除设备','moveDevice',id+'|'))
+    }
+    case 'moveDevice':{const [key,room]=id.split('|');return chats.device(key,room)}
     case 'close':return modal.close()
     case 'nav':return go(id)
     case 'newChat':return chats.newThread()
@@ -350,6 +389,10 @@ function handle(act,id){
       check(get('agents',agent)?.on,'请启用对应的示例智能体')
       override='';text=cmd;persist('切换智能体',d=>d.current=agent);return preview(cmd,agent,'')
     }
+    case 'undoArchive':{
+      check(lastArchive===id,'请刷新查看最新归档')
+      return show('撤销这次归档？',info('只移除刚刚保存的副本，原对话仍然保留。'),()=>persist('已撤销归档',d=>{d.records=d.records.filter(x=>x.id!==id)}),'确认撤销')
+    }
     case 'record':{
       const r=get('records',id)
       return show(r.title,small(r.source)+'<pre>'+e(r.body)+'</pre>'+B('导出 Markdown','md',id,'Download'))
@@ -376,13 +419,13 @@ document.addEventListener('submit',ev=>{
   try{
     if(ev.target.id==='edit')formAction?.(new FormData(ev.target))
     else if(text.trim()){
-      if(/^(?:帮我)?(?:写|新建|创建|记录)?笔记[：:]|^(?:生成|增加).*老君山.*攻略/.test(text)&&!text.includes('如何'))preview(text,s.current,override)
+      if(/^(?:帮我)?(?:写|新建|创建|记录)?笔记[：:]|^(?:生成|增加).*老君山.*攻略/.test(text)&&!text.includes('如何'))preview(text,page==='open'&&selected==='travel'?'guide':s.current,override)
       else {const q=text.trim();text='';$('q').value='';chats.send(q)}
     }
     else say('请输入指令或用 / 选择技能')
   }catch(error){say(error.message)}
 })
-const chats=conversations({restoreConfig:cfg=>{
+const chats=conversations({refreshProperty(){if(page==='property')render()},restoreConfig:cfg=>{
   check(savedSnapshot===localStorage.getItem(key),'工作台配置已更改，请刷新')
   localStorage.setItem(key,JSON.stringify({...s,...cfg}))
 },saveWeekly:record=>persist('已保存本机周报',d=>addWeekly(d,record)),freshConfig:()=>check(savedSnapshot===localStorage.getItem(key),"配置已变更，请刷新后再发送"),state:()=>s,e,icon,mark,show,say,go,modal,opts,lab,handle,preview,download,
