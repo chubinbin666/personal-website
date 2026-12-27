@@ -68,6 +68,24 @@ export function connectors(env=process.env,model=responsesPlanner(env.LAB_MODEL,
       if(!code||input.accessCode!==code||input.approved!==true)reject(403,'未授权连接测试')
       try{return {ids:await discover(env,input.provider,send)}}catch{reject(502,'无法读取模型列表，请核对服务端密钥和网络')}
     }
+    if(input?.action==='probe'){
+      if(!store||input.accessCode!==code||input.approved!==true)reject(403,'未授权模型测试')
+      const profile=store.report().profiles.find(p=>p.id===input.model)
+      if(!profile||profile.version!==input.version)reject(409,'模型配置已变化，请刷新')
+      const start=Date.now()
+      const parts=await this.route({action:'stream',model:profile.id,approved:true,accessCode:code,
+        history:[],command:'只回复 OK'},local,signal)
+      let received=false
+      try{
+        for await(const part of parts){
+          if(part.delta?.trim())received=true
+          if(part.done&&received)return {elapsed:Date.now()-start,usage:part.usage||null}
+        }
+      }catch(error){
+        if(error.status===502)throw error
+      }
+      reject(502,'未收到完整文本，请检查网络、模型 ID 或额度。无用量时保留预留金额。')
+    }
     if(input?.action==='modelList')return {models:list(),remaining}
     if(input?.action==='chat'||input?.action==='stream'){
       if(input.action==='stream'&&!list().includes(input.model))reject(403,'模型未列入服务端许可清单')

@@ -24,7 +24,10 @@ export async function* streamAnswer(env,{model,history,command},signal,send=fetc
     if([input,output].every(n=>Number.isSafeInteger(n)&&n>=0&&n<1e9))result.usage={input,output}
     return result
   }
-  if(!response.ok)throw Error()
+  if(!response.ok){
+    const reason=({401:'密钥未通过验证',403:'模型访问被拒绝',404:'服务地址或模型 ID 不存在',429:'请求过于频繁或供应商额度不足'})[response.status]
+    throw Object.assign(Error(reason||'模型服务暂时不可用'),{status:502})
+  }
   let buffer='',size=0
   for await(const part of response.body.pipeThrough(new TextDecoderStream())){
     buffer+=part

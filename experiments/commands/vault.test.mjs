@@ -70,3 +70,53 @@ for(const provider of ['Claude','Gemini','Qwen','GLM','Compatible','OpenAI','Dee
     v.close()
   })
 }
+
+test('daily holds survive restart and settle once on the original Beijing day',t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-31T15:59:00Z')})
+  const dir=mkdtempSync(join(tmpdir(),'daily-')),file=join(dir,'db')
+  try{
+    const a=vault(env,file)
+    a.change(cfg)
+    a.change({action:'limit',daily:0.006,cap:1,version:a.report().version})
+    const id=a.report().profiles[0].id
+    const r=a.reserve(id,[],'A')
+    const b=vault(env,file)
+    assert.throws(()=>b.reserve(id,[],'B'),/今日预算/)
+    assert.equal(b.report().usage[0].unknown,1)
+    r.settle({input:10,output:20})
+    r.settle({input:999,output:999})
+    assert.equal(b.report().today,0.00005)
+    const last=b.reserve(id,[],'C')
+    t.mock.timers.tick(120000)
+    last.settle({input:10,output:10})
+    assert.equal(a.report().today,0)
+    assert.equal(a.report().spent,0)
+    assert.equal(a.report().day,'2027-01-01')
+    b.close();a.close()
+  }finally{rmSync(dir,{recursive:true,force:true})}
+})
+test('approved probe sends only the fixed prompt and charges the selected model',async()=>{
+  const store=vault(env,':memory:')
+  store.change({...cfg,provider:'OpenAI'})
+  const p=store.report().profiles[0]
+  let calls=0
+  const c=connectors(env,null,null,async(url,opts)=>{
+    calls++
+    assert.deepEqual(JSON.parse(opts.body).input,[{role:'user',content:'只回复 OK'}])
+    if(calls===2)return new Response('private data',{status:401})
+    return new Response('data: {"type":"response.output_text.delta","delta":"OK"}\n\ndata: {"type":"response.completed","response":{"status":"completed","usage":{"input_tokens":3,"output_tokens":1}}}\n\n')
+  },store)
+  const probe=x=>c.route({action:'probe',model:p.id,version:p.version,approved:true,accessCode:c.code,
+    command:'private',history:[{role:'user',content:'private'}],...x},null,new AbortController().signal)
+  await assert.rejects(probe({approved:false}),{status:403})
+  await assert.rejects(probe({version:'old'}),{status:409})
+  await assert.rejects(probe(),/月预算/)
+  assert.equal(calls,0)
+  limit(store,1)
+  assert.deepEqual((await probe()).usage,{input:3,output:1})
+  assert.equal(store.report().today,0.000005)
+  await assert.rejects(probe(),/密钥未通过验证/)
+  assert.equal(store.report().usage[0].unknown,1)
+  assert.equal(store.report().usage[0].calls,2)
+  store.close()
+})

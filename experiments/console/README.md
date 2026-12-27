@@ -111,3 +111,13 @@ node mcp-gateway.test.mjs 和 python3 mcp_browser.py 分别验证权限及本机
 仅在获授权的隔离项目依次应用私人笔记和 workspace_sync 迁移，准备 notes_members 测试账号。构建时设置 LAB_SYNC_URL 为该项目 HTTPS 地址，LAB_SYNC_PUBLIC_KEY 为 sb_publishable_ 开头的公开密钥。严禁使用服务端密钥。登录后先在设备 A 上传，在 B 备份并拉取，B 修改上传后 A 的旧版本应被拒绝。冲突时分别导出、拉取最新版本并手工补回差异。恢复会替换本机同步范围内的数据，先确认浏览器已保存备份。删除云端副本不清除本机。
 
 回退时移除两个构建变量并重新构建，或恢复 #21 的实验目录。已启用数据库时由授权管理员撤销 authenticated 对 workspace_sync 的权限，保留表和备份。不要删除笔记数据。
+
+## V5.6 本机多模型联调
+
+在仓库根目录运行 `node experiments/console/build.mjs`。本机实验服务运行 `node experiments/commands/server.mjs`，进入其本机地址的 /console/。静态 Sites 体验页不托管密钥。无密钥验收可在 experiments/console 运行 `python3 vault_browser.py`，使用临时 HOME 和模拟上游。
+
+1. 真机联测前由操作者在服务端设置稳定的 LAB_VAULT_KEY（32 个随机字节的十六进制编码，单独安全备份）。不要提交到仓库。后台限定 OpenAI、DeepSeek、Claude、Gemini、Qwen、GLM 和可选的 LAB_COMPAT_URL（可信完整 HTTPS chat/completions 地址）。自定义地址在服务端指定，不能通过聊天修改。
+2. 展开智能管理，打开模型管理，在对话模型区添加模型。填写模型 ID、密钥和人民币每百万 Token 输入输出单价，终端口令仅用于本机授权。下方登记卡片不提供实际连接。
+3. 月预算默认 0。每日上限留空沿用月预算，填 0 暂停。北京时间分日分月。单价由用户维护。用量明细仅从升级起累计，旧月账保留。未报告用量的调用保留预留，预留不等于真实扣款。每个进程仍限三次试用。
+4. 获得真实付费测试授权后才点「测试生成」。仅发送固定短句，扣一次试用额度并按同一账本估算。测试成功再新建对话，可从会话模型切换并设默认。技能、记忆和周报保留原有确认流程。普通模型对话可发「/应用 查看家电清单」在本机查询，结果不进入后续通用上下文。临时聊天禁止该操作。
+5. 回退前停止服务，备份本机 profiles.sqlite 和独立主密钥。恢复 #22 版本并重建，旧版不执行每日限制，因此先禁用外部连接。新表 meter、daily_limit 保留，不触及 Supabase。

@@ -15,7 +15,7 @@ const fixed={
 function requireValid(ok,message='配置无效'){
   if(!ok)throw Object.assign(Error(message),{status:422})
 }
-const month=()=>new Date(Date.now()+8*3600000).toISOString().slice(0,7)
+const date=()=>new Date(Date.now()+8*3600000).toISOString().slice(0,10)
 const micro=n=>Math.round(n*1e6)
 const amount=(n,min)=>Number.isFinite(n)&&n>=min&&n<=1000000
 export function vault(env,filename){
@@ -37,6 +37,9 @@ export function vault(env,filename){
   db.exec(`PRAGMA busy_timeout=3000;
     CREATE TABLE IF NOT EXISTS profiles(id TEXT PRIMARY KEY, version TEXT, info TEXT, sealed BLOB);
     CREATE TABLE IF NOT EXISTS budget(month TEXT PRIMARY KEY, spent INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS daily_limit(id INTEGER PRIMARY KEY,cap INTEGER);
+    CREATE TABLE IF NOT EXISTS meter(day TEXT,model TEXT,calls INTEGER,unknown INTEGER,
+      input INTEGER,output INTEGER,spent INTEGER,PRIMARY KEY(day,model));
     CREATE TABLE IF NOT EXISTS settings(id INTEGER PRIMARY KEY, cap INTEGER, version TEXT);
     INSERT OR IGNORE INTO settings VALUES(1,0,'initial');`)
   function transaction(fn){
@@ -61,16 +64,27 @@ export function vault(env,filename){
   const spent=m=>db.prepare('SELECT spent FROM budget WHERE month=?').get(m)?.spent||0
   const existing=db.prepare('SELECT * FROM profiles LIMIT 1').get()
   if(existing)unlock(existing)
+  const daily=()=>db.prepare('SELECT cap FROM daily_limit WHERE id=1').get()?.cap
+  const today=day=>db.prepare('SELECT sum(spent) AS n FROM meter WHERE day=?').get(day).n||0
   function report(){
+    const day=date(),month=day.slice(0,7)
+    const usage=db.prepare(`SELECT model,sum(calls) calls,sum(unknown) unknown,sum(input) input,
+      sum(output) output,sum(spent) spent FROM meter WHERE day LIKE ? GROUP BY model`).all(month+'%')
+
     const {cap,version}=settings()
     const rows=db.prepare('SELECT id,version,info FROM profiles ORDER BY id').all()
-    return {targets,cap:cap/1e6,version,month:month(),spent:spent(month())/1e6,
+    return {targets,cap:cap/1e6,version,month,spent:spent(month)/1e6,day,today:today(day)/1e6,
+      daily:daily()==null?null:daily()/1e6,usage,
       profiles:rows.map(({id,version,info})=>({id,version,...JSON.parse(info)}))}
   }
   function change(x){
     return transaction(()=>{
       if(x.action==='limit'){
         requireValid(amount(x.cap,0)&&settings().version===x.version,'预算无效或已变化，请刷新')
+        if(x.daily!==undefined){
+          requireValid(x.daily===null||amount(x.daily,0),'每日预算无效')
+          db.prepare('INSERT OR REPLACE INTO daily_limit VALUES(1,?)').run(x.daily===null?null:micro(x.daily))
+        }
         db.prepare('UPDATE settings SET cap=?,version=? WHERE id=1').run(micro(x.cap),randomUUID())
         return report()
       }
@@ -98,16 +112,24 @@ export function vault(env,filename){
       requireValid(row,'模型已删除')
       const info=JSON.parse(row.info)
       requireValid(targets[info.provider]===info.url,'服务地址已更改，请重新配置')
-      const m=month()
+      const day=date(),m=day.slice(0,7)
       const cost=(i,o)=>Math.ceil(i*info.input+o*info.output)
       const hold=cost(Buffer.byteLength(JSON.stringify({history,command}))+2048,1000)
       requireValid(spent(m)+hold<=settings().cap,'月预算不足，未发送。请核对单价和预算')
+      requireValid(daily()==null||today(day)+hold<=daily(),'今日预算不足，未发送')
+      db.prepare(`INSERT INTO meter VALUES(?,?,1,1,0,0,?) ON CONFLICT(day,model)
+        DO UPDATE SET calls=calls+1,unknown=unknown+1,spent=spent+excluded.spent`).run(day,id,hold)
       db.prepare('INSERT INTO budget VALUES(?,?) ON CONFLICT(month) DO UPDATE SET spent=spent+excluded.spent').run(m,hold)
       let settled=false
       return {...info,secret:unlock(row),settle(usage){
         if(settled||!usage)return
+        const delta=cost(usage.input,usage.output)-hold
+        transaction(()=>{
+          db.prepare('UPDATE budget SET spent=spent+? WHERE month=?').run(delta,m)
+          db.prepare(`UPDATE meter SET unknown=unknown-1,input=input+?,output=output+?,spent=spent+?
+            WHERE day=? AND model=?`).run(usage.input,usage.output,delta,day,id)
+        })
         settled=true
-        db.prepare('UPDATE budget SET spent=spent+? WHERE month=?').run(cost(usage.input,usage.output)-hold,m)
       }}
     })
   }

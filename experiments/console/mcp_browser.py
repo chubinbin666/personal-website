@@ -15,6 +15,7 @@ try:
             p.goto(url+'#workspace')
             def nav(selector):
                 if w<800:p.click('header [data-act=menu]')
+                if p.locator('aside .manage:not([open])').count():p.click('aside .manage summary')
                 p.click('aside '+selector)
             nav('[data-id=tools]')
             with p.expect_file_chooser() as fc:

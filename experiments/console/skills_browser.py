@@ -22,6 +22,7 @@ try:
             p.goto(url+'#workspace')
             def nav(key):
                 if width<800:p.click('header [data-act=menu]')
+                if p.locator('aside .manage:not([open])').count():p.click('aside .manage summary')
                 p.click('aside [data-id='+key+']')
             nav('skills')
             package={'schema':'cbb-skills/1','skills':[{'name':'导入技能','source':'---\nname: imported\ndescription: 示例\n---\n只输出摘要'}]}
