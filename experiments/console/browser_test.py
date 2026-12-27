@@ -17,8 +17,9 @@ with sync_playwright() as pw:
         ctx=browser.new_context(viewport={'width':w,'height':840})
         p=ctx.new_page()
         p.set_default_timeout(2500)
-        p.on('pageerror',lambda err:print(err,flush=True))
-        p.goto(url)
+        errors=[]
+        p.on('pageerror',lambda err:errors.append(str(err)))
+        p.goto(url+"#workspace")
         p.wait_for_selector('.hero')
         if os.environ.get('SCREEN'):p.screenshot(path=f'/tmp/hub{w}.png')
         def c(t):p.get_by_text(t,exact=True).last.click()
@@ -82,7 +83,7 @@ with sync_playwright() as pw:
         nav('工作台')
         c('写一篇笔记')
         another=p.context.new_page()
-        another.goto(url)
+        another.goto(url+"#workspace")
         another.locator('.tile[data-id=tools]').click()
         another.locator('[data-act=toggle][data-id=catalog]').click()
         another.get_by_text('确认停用',exact=True).click()
@@ -92,6 +93,7 @@ with sync_playwright() as pw:
         if os.path.exists(root+'/notes.html'):
             nav('个人笔记')
             p.frame_locator('iframe').locator('#library').wait_for(timeout=7000)
+        assert not errors,errors
         print(w,'OK',flush=True)
         ctx.close()
     browser.close()

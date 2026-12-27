@@ -14,7 +14,7 @@ const providers=connectors()
 const planner = process.env.LAB_PLAN_PORT ? httpPlanner(Number(process.env.LAB_PLAN_PORT)) : undefined
 const run = gateway(createService(),planner)
 let origin, current=null, previous=null, disabled=false
-async function dispatch(input) {
+async function dispatch(input,signal) {
   switch(input?.action) {
     case 'access':
       if(!['http','stdio','off'].includes(input.mode))throw Error('invalid mode')
@@ -47,7 +47,7 @@ async function dispatch(input) {
       previous=null
       break
     case 'toggle': disabled=!disabled; break
-    default: return providers.route(input,request=>run(actor,request))
+    default: return providers.route(input,request=>run(actor,request),signal)
   }
   return {current,previous,disabled,samples:['1.0.0','1.1.0'].map(v=>release(origin,v))}
 }
@@ -74,7 +74,19 @@ const server = createServer(async (req,res) => {
       data+=chunk
       if(data.length>32000) return res.writeHead(413).end()
     }
-    res.end(JSON.stringify(await dispatch(JSON.parse(data))))
+    const abort=new AbortController()
+    res.once('close',()=>abort.abort())
+    const result=await dispatch(JSON.parse(data),abort.signal)
+    if(result?.[Symbol.asyncIterator]){
+      res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8'})
+      try{
+        for await(const part of result)res.write(JSON.stringify(part)+'\n')
+      }catch{
+        if(!res.destroyed)res.write(JSON.stringify({error:'生成中断，请检查连接或额度'})+'\n')
+      }
+      return res.end()
+    }
+    res.end(JSON.stringify(result))
   } catch(err){
     res.writeHead(err.status||400).end(JSON.stringify({error:err.status?err.message:'处理失败，请核对请求'}))
   }
