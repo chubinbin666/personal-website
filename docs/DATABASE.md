@@ -35,3 +35,7 @@ MVP 可先只实现 notes；分类和标签的精确设计按需求迭代，避�
 ## 最小权限验收
 
 未登录读写拒绝；A 创建后 A 可查改删；B 无法读取/改删 A（含直接 API）；禁止 A 伪造 B 的 owner_id；标签分类不跨用户；退出与会话过期正确处理；两设备验证数据一致；导出备份可恢复。均未验收。
+
+### V5.4 实验工作台
+
+202612270001_workspace_sync.sql 依赖私人笔记迁移。每名 notes_members 成员仅能读写自己的单行 workspace_sync。数据库生成版本 UUID，客户端按已知版本更新或删除，过期时拒绝覆盖。单份快照上限 1 MiB 是应用限制，不代表数据库套餐余量。未执行线上迁移。隔离验证用 PGLITE_MODULE 指向 @electric-sql/pglite 安装目录运行 node tests/workspace_rls.mjs。

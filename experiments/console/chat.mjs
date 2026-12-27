@@ -1,3 +1,5 @@
+import {space} from './space-panel.mjs'
+import {attachMemory} from './workspace.mjs'
 import {weekly,weeklyIntent} from './weekly.mjs'
 import {connect,availableTools} from './mcp-panel.mjs'
 import {eligible,compose} from './skill-kit.mjs'
@@ -29,7 +31,25 @@ export function conversations(api){
   const tool=(action,title,i,extra='')=>btn(action,title,i,'','plain '+extra,true)
   const note=t=>'<p class=muted>'+e(t)+'</p>'
   const state=()=>api.state()
+  let normal=null
+  function verify(){
+    api.freshConfig()
+    check(!db.temporary&&!pending.size,'请先结束临时聊天或等待生成完成')
+    check(localStorage.getItem(key)===snapshot,'其他窗口已更新，请先刷新')
+  }
+  function replace({chat,config}){
+    verify()
+    const raw=JSON.stringify({...chat,home:db.home})
+    localStorage.setItem(key,raw)
+    try{api.restoreConfig(config)}
+    catch(err){
+      if(snapshot===null)localStorage.removeItem(key)
+      else localStorage.setItem(key,snapshot)
+      throw err
+    }
+  }
   function save(){
+    if(db.temporary)return
     if(localStorage.getItem(key)!==snapshot){
       snapshot=localStorage.getItem(key)
       db=JSON.parse(snapshot||'null')||blank()
@@ -59,7 +79,13 @@ export function conversations(api){
     root.hidden=false
     paint()
   }
-  function hide(){root.hidden=true}
+  function endTemp(){
+    if(!db.temporary)return
+    pending.get(db.current)?.abort()
+    db=normal;normal=null
+    filter=''
+  }
+  function hide(){endTemp();root.hidden=true}
   const star='<svg class="sun" viewBox="0 0 40 40">'+Array.from({length:12},(_,i)=>'<path transform="rotate('+i*30+' 20 20)" d="M20 4V17" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>').join('')+'</svg>'
   let collapsed=false,drawer=false
   const inventory=()=>db.home||[]
@@ -104,6 +130,7 @@ export function conversations(api){
     return '<div class="plan"><div class="path">'+icon('House')+' 房产  /  家电清单 <span>'+(done?'已更新':off?'已撤销':'待确认')+'</span></div><div class="device"><svg viewBox="0 0 64 50"><rect x="4" y="3" width="56" height="36" rx="4" fill="#303335"/><rect x="7" y="6" width="50" height="30" rx="2" fill="#ffbf86"/><circle cx="42" cy="16" r="6" fill="#fff1cd"/><path d="M7 31L20 15L42 36H7" fill="#c65236"/><path d="M22 36L48 21L57 26V36" fill="#873c34"/><path d="M18 39L14 45M46 39L50 45" stroke="#333" stroke-width="3"/></svg><div><strong>'+e(p.item.name)+'</strong><small>'+e(p.item.room)+' · 家用电器</small></div></div>'+(!done&&!off?btn('commit','确认'+p.op,'Check',i,'solid')+btn('discard','取消','',i):done?btn('undo','撤销','RotateCcw',i):'')+btn('list','查看清单','ArrowUpRight')+'</div>'
   }
   function buttons(m,i){
+    if(db.temporary)return m.role==='assistant'?btn('copy','复制','FileText',i):''
     if(m.role==='user')return btn('revise','编辑为新问题','Pencil',i,'plain',true)
     if(m.weekly)return btn('weeklyRecord','查看周报','FileText',i)+btn('weeklyMD','导出 Markdown','Download',i)
     if(m.mcp)return btn('quoteTool','引用到草稿','FileText',i)+btn('copy','复制','FileText',i)
@@ -131,7 +158,7 @@ export function conversations(api){
       ['如何创建 Skill？','按当前工作台的步骤操作','Blocks'],
       ['如何接入飞书 MCP？','了解授权和测试流程','Cable'],
       ['生成老君山攻略','预览旅行草稿与行前清单','Map'],
-      lab&&document.body.dataset.demoWork==='1'?['根据上周工作记录生成示例周报','MCP 查询 · 技能 · 确认归档','ClipboardList']:['创建周报笔记技能','生成可编辑的技能模板','NotebookPen']]
+      !db.temporary&&lab&&document.body.dataset.demoWork==='1'?['根据上周工作记录生成示例周报','MCP 查询 · 技能 · 确认归档','ClipboardList']:['创建周报笔记技能','生成可编辑的技能模板','NotebookPen']]
     const welcome='<div class=welcome>'+star+'<h1>想聊点什么？</h1>'+note('每段对话独立保留草稿、历史与工具。')+'<div class=suggestions>'+ideas.map(([q,h,i],j)=>'<button data-chat="ask" data-value="'+e(q)+'">'+mark(i,j)+'<div><b>'+e(q)+'</b><small>'+h+'</small></div></button>').join('')+'</div></div>'
     const body=t.messages.map((m,i)=>'<div class="msg '+m.role+'">'+(m.role==='assistant'?star:'')+'<div class=bubble>'+(m.stream?format(m.text,e):e(m.text))+(m.source?note(m.source):'')+'<div>'+buttons(m,i)+'</div></div></div>').join('')
     const agent=s.agents.find(x=>x.id===t.agent)?.name||(t.agent==='auto'?'自动选择':'绑定失效')
@@ -144,9 +171,9 @@ export function conversations(api){
       return list.length?'<small>'+label+'</small>'+list.map(x=>'<div class="thread '+(t.id===x.id?'active':'')+'">'+btn('select',x.title,'',x.id)+btn('more','对话管理','Ellipsis',x.id,'plain',true)+'</div>').join(''):''
     }).join('')
     root.className='studio '+(collapsed?'fold ':'')+(drawer?'reveal':'')
-    root.innerHTML='<div class="veil" data-chat="rail"></div><div class="library"><div class="brand">'+star+' CBB Home'+tool('rail','收起侧栏','PanelLeft')+'</div>'+btn('new','新建对话','Pencil')+btn('history','搜索对话','Search')+btn('hide','工作台','LayoutGrid')+'<div class="recent">'+rows+'</div><div class="profile"><b>C</b> 个人空间'+tool('hide','返回工作台','ArrowUpRight')+'</div></div><div class="conversation"><div class="bar">'+tool('rail','展开侧栏','PanelLeft','expand')+'<strong>'+e(t.title)+'</strong>'+tool('more','对话管理','Ellipsis')+btn('list','家电清单','House','','plain homeLink')+tool('new','新对话','Pencil')+'</div>'+
+    root.innerHTML='<div class="veil" data-chat="rail"></div><div class="library"><div class="brand">'+star+' CBB Home'+tool('rail','收起侧栏','PanelLeft')+'</div>'+btn('new','新建对话','Pencil')+(db.temporary?btn('endTemp','结束临时聊天','X'):btn('history','搜索对话','Search')+btn('temp','临时聊天','Clock3')+btn('space','记忆与同步','Database'))+btn('hide','工作台','LayoutGrid')+'<div class="recent">'+(db.temporary?'':rows)+'</div><div class="profile"><b>C</b> 个人空间'+tool('hide','返回工作台','ArrowUpRight')+'</div></div><div class="conversation"><div class="bar">'+tool('rail','展开侧栏','PanelLeft','expand')+'<strong>'+e(db.temporary?'临时聊天':t.title)+'</strong>'+(db.temporary?btn('endTemp','结束','X','','plain homeLink'):tool('more','对话管理','Ellipsis')+btn('list','家电清单','House','','plain homeLink'))+tool('new','新对话','Pencil')+'</div>'+
       '<div id=feed role=log><div>'+(body||welcome)+(pending.has(t.id)?note('正在等待模型回复…'):'')+'</div></div>'+
-      '<div class=write><div id=pick class=pick hidden></div><div class=writer><textarea id=question aria-label="聊天内容" maxlength=3000 placeholder="'+(t.model==='demo'?'发消息':'发消息，/ 选技能，@ 选助手')+'">'+e(t.draft)+'</textarea><div class=row><div class=toolrow>'+btn('prefs',model==='离线规则'?'本地助手':model,'SlidersHorizontal')+(t.model==='demo'?'':btn('agents',agent,'Bot')+btn('skills',name,'Blocks')+btn('tools',t.tool==='none'?'禁用 MCP':'MCP','Cable'))+'</div>'+(pending.has(t.id)?btn('stop','停止生成','X','','primary',true):btn('send','发送消息','ArrowUp','','primary',true))+'</div></div><small class=hint>'+(!lab?'本机体验 · 离线指导与示例操作，未连接通用模型':'本机实验 · 模型发送前需确认')+'</small></div>'
+      '<div class=write><div id=pick class=pick hidden></div><div class=writer><textarea id=question aria-label="聊天内容" maxlength=3000 placeholder="'+(db.temporary||t.model==='demo'?'发消息':'发消息，/ 选技能，@ 选助手')+'">'+e(t.draft)+'</textarea><div class=row><div class=toolrow>'+btn('prefs',model==='离线规则'?'本地助手':model,'SlidersHorizontal')+(db.temporary||t.model==='demo'?'':btn('agents',agent,'Bot')+btn('skills',name,'Blocks')+btn('tools',t.tool==='none'?'禁用 MCP':'MCP','Cable'))+'</div>'+(pending.has(t.id)?btn('stop','停止生成','X','','primary',true):btn('send','发送消息','ArrowUp','','primary',true))+'</div></div><small class=hint>'+(db.temporary?'仅在本页临时保留，不读写记忆。外部模型仍可能留存请求。':!lab?'本机体验 · 离线指导与示例操作，未连接通用模型':'本机实验 · 模型发送前需确认')+'</small></div>'
     $('feed').scrollTop=$('feed').scrollHeight
 
     const q=$('question')
@@ -154,8 +181,8 @@ export function conversations(api){
       t.draft=q.value
       try{save()}catch(error){say(error.message)}
       const slash=q.value.match(/(?:^|\s)[/／]([^\s/]*)$/)
-      if(t.model!=='demo'&&slash)pick('skills',slash[1])
-      else if(t.model!=='demo'&&q.value.endsWith('@'))pick('agents')
+      if(!db.temporary&&t.model!=='demo'&&slash)pick('skills',slash[1])
+      else if(!db.temporary&&t.model!=='demo'&&q.value.endsWith('@'))pick('agents')
       else $('pick').hidden=true
     }
     q.onkeydown=ev=>{
@@ -238,8 +265,9 @@ export function conversations(api){
   }
   async function send(t,q,end){
     if(!q||pending.has(t.id))return
+    if(db.temporary&&t.model==='rules'&&!/^(你好|您好|hi|hello|帮助)/i.test(q))throw Error('临时聊天请先选择模型，可用模拟流式体验')
     api.freshConfig()
-    if(lab&&weeklyIntent(q)){
+    if(!db.temporary&&lab&&weeklyIntent(q)){
       return weekly(api,t,q,record=>{
         check(current(db)===t&&snapshot===localStorage.getItem(key),'会话已变化，请重新核对')
         api.saveWeekly(record)
@@ -258,9 +286,10 @@ export function conversations(api){
       if(!lab)throw Error('此站未接通模型')
       check(selectable(model),'此模型已隐藏，请切换模型或在管理中心恢复')
       const skill=compose(state(),t,q)
-      command=skill.text
-      review=skill.review
-      if(!confirm((review?'即将附加以下技能文本（仅本次，不追加到历史上下文）\n'+review+'\n\n':'')+'将向 '+nameOf(model)+'（'+model+'）发送本条问题和本会话最近 '+history.length+' 条通用问答，可能产生费用。继续？'))return
+      const mem=attachMemory(db,t,skill.text)
+      command=mem.command
+      review=[skill.review,mem.review].filter(Boolean).join('\n')
+      if(!confirm((review?'即将附加技能或记忆（本轮不加入后续通用上下文）\n'+review+'\n\n':'')+'将向 '+nameOf(model)+'（'+model+'）发送本条问题和本会话最近 '+history.length+' 条通用问答，可能产生费用。继续？'))return
       code=prompt('输入本机实验临时口令，请勿填写 API 密钥')
       if(!code)return
     }
@@ -309,7 +338,18 @@ export function conversations(api){
     try{
       const t=current(db)
       const m=t?.messages[Number(value)]
+      if(db.temporary&&['space','export','more','list','remote','history','new','temp','tools','agents','skills','select','delete'].includes(action)){
+        if(action==='new'){endTemp();return open(fresh().id)}
+        throw Error('请先结束临时聊天')
+      }
       switch(action){
+        case 'space':verify();return space(api,db,t,save,paint,verify,replace)
+        case 'temp':
+          verify()
+          normal=db;db={...blank(),temporary:true};filter=''
+          create(db,'临时聊天')
+          return open()
+        case 'endTemp':endTemp();return open()
         case 'rail':
           if(matchMedia('(max-width:800px)').matches){drawer=!drawer;root.classList.toggle('reveal',drawer)}
           else {collapsed=!collapsed;root.classList.toggle('fold',collapsed)}
