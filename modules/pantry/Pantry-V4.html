@@ -178,7 +178,7 @@ function save(){try{localStorage.setItem('pantry-v3',JSON.stringify(app))}catch{
 function num(x){return Math.round(x*100)/100}
 function amount(n,people=app.people){return num(n*people/2)}
 function convert(q,from,to){if(from===to)return q;const g={克:['mass',1],千克:['mass',1000],斤:['mass',500],毫升:['volume',1],升:['volume',1000]};return g[from]&&g[to]&&g[from][0]===g[to][0]?q*g[from][1]/g[to][1]:null}
-function status(name,required,unit){const p=Object.hasOwn(app.pantry,name)?app.pantry[name]:null;if(!p||!p.owned)return{kind:'missing',short:required,text:'缺少 · 需 '+num(required)+unit};if(p.qty===null||p.qty==='')return{kind:'unknown',short:null,text:'已有 · 数量待确认'};const available=convert(Number(p.qty),p.unit,unit);if(available===null)return{kind:'unknown',short:null,text:'已有 '+p.qty+p.unit+' · 单位不同，需确认'};if(available<required)return{kind:'short',short:num(required-available),text:'已有 '+num(available)+unit+' · 还差 '+num(required-available)+unit};return{kind:'ready',short:0,text:'足够 · 已有 '+num(available)+unit}}
+function status(name,required,unit,stock=app.pantry){const p=Object.hasOwn(stock,name)?stock[name]:null;if(!p||!p.owned)return{kind:'missing',short:required,text:'缺少 · 需 '+num(required)+unit};if(p.qty==null||String(p.qty).trim()===''||!Number.isFinite(Number(p.qty))||Number(p.qty)<0)return{kind:'unknown',short:null,text:'已有 · 数量待确认'};const available=convert(Number(p.qty),p.unit,unit);if(available===null)return{kind:'unknown',short:null,text:'已有 '+p.qty+p.unit+' · 单位不同，需确认'};if(available<required)return{kind:'short',short:num(required-available),text:'已有 '+num(available)+unit+' · 还差 '+num(required-available)+unit};return{kind:'ready',short:0,text:'足够 · 已有 '+num(available)+unit}}
 function needs(r,people=app.people){return [...r.items,...r.spices].map(([name,q,unit])=>({name,q:amount(q,people),unit,...status(name,amount(q,people),unit)}))}
 function summary(r,people=app.people){const ns=needs(r,people),missing=ns.filter(x=>['missing','short'].includes(x.kind)),unknown=ns.filter(x=>x.kind==='unknown');return{ns,missing,unknown,label:missing.length?'需补 '+missing.length+' 种':unknown.length?'材料都有 · 数量待确认':'材料与数量都够'}}
 function peopleOptions(value){return Array.from({length:6},(_,i)=>'<option value="'+(i+1)+'" '+(value===i+1?'selected':'')+'>'+(i+1)+' 人份</option>').join('')}
@@ -200,7 +200,32 @@ const optionalItems={'西红柿炒鸡蛋':'白糖：少量，可选，不影响�
 function openRecipe(id){currentRecipe=id;stepIndex=0;done.clear();const r=recipes[id],s=summary(r);$('detail-content').innerHTML='<div class="eyebrow">备料清单 / 详细跟做</div><h2>'+r.icon+' '+r.name+'</h2><p>'+app.people+' 人份 · 参考 '+r.time+' 分钟</p><div class="notice">'+s.label+'。'+(s.unknown.length?'已有但未填数量的材料，请开做前确认。':'')+'</div><details class="prep-list" open><summary>需要准备什么？</summary>'+s.ns.map(n=>'<div class="need-row"><strong>'+n.name+'</strong><span>'+n.q+n.unit+'</span><div class="need-status '+(n.kind==='ready'?'ok':'')+'">'+n.text+'</div></div>').join('')+'<p class="sub">以上为必需材料。'+(optionalItems[r.name]||'无需额外可选配料。')+'</p></details><button class="primary" id="add-meal">'+(app.meals.some(m=>m.id===id)?'更新这道菜的份量到备菜清单':'加入备菜清单，汇总缺料')+'</button><p class="sub">加入后，到「备菜清单」查看整餐需要补买和待确认的材料。数量按人数缩放，鸡蛋出现半个可打散取用或适当取整；调味先少放再调整。</p><div id="guide"></div><p class="sub">图片为操作示意，非实拍。时间仅作参考，按食材状态判断；份量较多时分锅做。用干净刀板处理即食食材，生熟分开。</p>';$('add-meal').onclick=()=>{const existing=app.meals.find(m=>m.id===id);if(existing)existing.people=app.people;else app.meals.push({id,people:app.people});app.bought={};save();$('add-meal').textContent='✓ 已加入，可关闭菜谱查看备菜清单';updateCount()};renderGuide(false);$('detail').showModal();$('detail').scrollTop=0}
 function formatStep(t,r){const q=n=>{const v=[...r.items,...r.spices].find(x=>x[0]===n);return v?amount(v[1]):0};return t.replace(/\{(\w+)\}/g,(_,k)=>({oilHalf:num(q('食用油')/2),oil:q('食用油'),salt:q('盐'),soy:q('生抽'),vinegar:q('醋'),noodles:q('面条'),water:Math.round(800*app.people/2),soupWater:Math.round(600*app.people/2),pepper:q('黑胡椒')})[k]??'适量')}
 function renderGuide(scroll=true){const r=recipes[currentRecipe],steps=detailed[r.name],s=steps[stepIndex];$('guide').innerHTML='<div class="guide-top"><span>步骤 '+(stepIndex+1)+' / '+steps.length+'</span><span>已完成 '+done.size+' 步</span></div><div class="guide-progress">'+steps.map((_,i)=>'<button aria-label="查看第 '+(i+1)+' 步" class="'+(i===stepIndex?'current ':'')+(done.has(i)?'done':'')+'" data-step="'+i+'"></button>').join('')+'</div>'+drawing(s[3])+'<h3>'+s[0]+'</h3><div class="guide-badges"><span>♨ '+s[1]+'</span><span>◷ '+s[2]+'</span></div><p class="guide-copy">'+formatStep(s[4],r)+'</p><div class="guide-state"><strong>看到这样，就可以继续</strong><br>'+s[5]+'</div><p class="guide-tip">小提醒：'+s[6]+'</p><label class="check"><input id="step-done" type="checkbox" '+(done.has(stepIndex)?'checked':'')+'>这一步做好了</label><div class="guide-nav"><button id="prev" '+(stepIndex===0?'disabled':'')+'>← 上一步</button><button id="next">'+(stepIndex===steps.length-1?'完成，开饭啦 ✓':'下一步 →')+'</button></div>';$('step-done').onchange=e=>{e.target.checked?done.add(stepIndex):done.delete(stepIndex);renderGuide(false)};$('prev').onclick=()=>{stepIndex--;renderGuide()};$('next').onclick=()=>{done.add(stepIndex);if(stepIndex<steps.length-1){stepIndex++;renderGuide()}else{$('guide').innerHTML='<div class="empty"><h3>🍽️ 做好啦，享用吧</h3><p>已走完所有步骤，厨房库存不会自动扣减。</p><button class="smallbtn" id="again">重新看步骤</button></div>';$('again').onclick=()=>{done.clear();stepIndex=0;renderGuide()};$('guide').scrollIntoView({block:'start',behavior:'smooth'})}};document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{stepIndex=Number(b.dataset.step);renderGuide()});if(scroll)$('guide').scrollIntoView({block:'start',behavior:'smooth'})}
-function aggregate(){const totals=new Map();app.meals.forEach(m=>{[...recipes[m.id].items,...recipes[m.id].spices].forEach(([n,q,u])=>{const key=n+'|'+u;if(!totals.has(key))totals.set(key,{key,name:n,q:0,unit:u});totals.get(key).q+=amount(q,m.people)})});return [...totals.values()].map(x=>({...x,q:num(x.q),...status(x.name,num(x.q),x.unit)}))}
+// 输入为各盘实际所需量，和当前用户的库存快照。计算不修改库存。
+function pantryRequirements(lines,stock){
+  const totals=new Map()
+  for(const {name,q,unit,k=0} of lines){
+    if(typeof name!=='string'||!name.trim()||typeof unit!=='string'||!unit.trim()||!Number.isFinite(q)||q<=0)
+      throw new TypeError('请核对食材、用量和单位')
+    const base=['千克','斤'].includes(unit)?'克':unit==='升'?'毫升':unit
+    const key=name+'|'+base
+    if(!totals.has(key))totals.set(key,{name,unit:base,q:0,k,key})
+    const entry=totals.get(key)
+    entry.q+=convert(q,unit,base)
+    entry.k=Math.min(entry.k,k)
+    if(!Number.isFinite(entry.q))throw new RangeError('用量过大')
+  }
+  return Array.from(totals.values(),entry=>{
+    const q=num(entry.q)
+    if(q<=0)throw new RangeError('请确认微量食材用量')
+    return {...entry,q,...status(entry.name,q,entry.unit,stock)}
+  })
+}
+function mealLines(meals){
+  return meals.flatMap(({id,people})=>[recipes[id].items,recipes[id].spices].flatMap(
+    (group,k)=>group.map(([name,q,unit])=>({name,q:q*people/2,unit,k}))))
+}
+function aggregate(){return pantryRequirements(mealLines(app.meals),app.pantry)}
+
 function updateCount(){$('basket-count').textContent=app.meals.length?'('+app.meals.length+')':''}
 function renderShop(){updateCount();$('meal-list').innerHTML=app.meals.map(m=>'<div class="meal-row"><strong>'+recipes[m.id].icon+' '+recipes[m.id].name+'</strong><div><select aria-label="'+recipes[m.id].name+'份量" data-mealpeople="'+m.id+'">'+peopleOptions(m.people)+'</select><button data-remove="'+m.id+'">移除</button></div></div>').join('')||'<div class="empty">还没有选菜<p>从菜谱详情点击「加入备菜清单」，即可汇总整餐缺料。</p></div>';$('meal-list').querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{app.meals=app.meals.filter(m=>m.id!==Number(b.dataset.remove));app.bought={};save();renderShop()});$('meal-list').querySelectorAll('[data-mealpeople]').forEach(b=>b.onchange=()=>{app.meals.find(m=>m.id===Number(b.dataset.mealpeople)).people=Number(b.value);app.bought={};save();renderShop()});const rows=aggregate();$('shopping-list').innerHTML=app.meals.length?[['需要补买',rows.filter(x=>['missing','short'].includes(x.kind))],['已有，数量待确认',rows.filter(x=>x.kind==='unknown')],['库存足够',rows.filter(x=>x.kind==='ready')]].map(([title,list])=>'<section class="stock-group"><h3>'+title+' · '+list.length+' 项</h3>'+(list.length?list.map(x=>'<label class="shopping-row">'+(['missing','short'].includes(x.kind)?'<input type="checkbox" aria-label="已买'+x.name+'" data-bought="'+esc(x.key)+'" '+(app.bought[x.key]?'checked':'')+'>':'')+'<span class="row-main"><strong>'+esc(x.name)+(x.short>0?' · 补买 '+x.short+x.unit:'')+'</strong><div class="qty-note">整餐共需 '+x.q+x.unit+' · '+x.text+'</div></span></label>').join(''):'<p class="sub">没有这类材料。</p>')+'</section>').join(''):'';$('shopping-list').querySelectorAll('[data-bought]').forEach(b=>b.onchange=()=>{app.bought[b.dataset.bought]=b.checked;save()});$('copy-list').disabled=!app.meals.length;$('copy-fallback').hidden=true}
 function shoppingText(){const rows=aggregate();return '我的备菜清单\n'+app.meals.map(m=>recipes[m.id].name+'（'+m.people+'人份）').join('、')+'\n\n'+[['需补买',['missing','short']],['数量待确认',['unknown']],['库存足够',['ready']]].map(([label,kinds])=>label+'：\n'+(rows.filter(x=>kinds.includes(x.kind)).map(x=>(app.bought[x.key]?'[已买] ':'')+x.name+'：'+(x.short>0?'补买 '+x.short+x.unit:'共需 '+x.q+x.unit)+'；'+x.text).join('\n')||'无')).join('\n\n')}
@@ -246,10 +271,9 @@ if(order.slice(0,count).reduce((a,x)=>a+prices[x],0)*portions()/2>b)order.sort((
 };
 const portions=()=>Math.min(6,Math.max(2,Math.ceil(n*2/count/2)*2));
 function list(){
-let m=new Map();
-ids.forEach(x=>{let r=recipes[x];[r.items,r.spices].forEach((a,k)=>a.forEach(([name,q,u])=>{let key=name+u;if(!m.has(key))m.set(key,{name,u,k,q:0});m.get(key).q+=q*portions()/2}))});
-if(answers[1])m.set('辣椒粉克',{name:'辣椒粉',u:'克',k:1,q:5});
-return [...m.values()]
+const lines=mealLines(ids.map(id=>({id,people:portions()})))
+if(answers[1])lines.push({name:'辣椒粉',q:5,unit:'克',k:1})
+return pantryRequirements(lines,app.pantry)
 }
 const row=(key,html)=>'<label><input type="checkbox" '+(checked.has(key)?'checked':'')+' onchange="tick(this,\''+key+'\')"><div>'+html+'</div></label>';
 window.tick=(e,k)=>e.checked?checked.add(k):checked.delete(k);
@@ -268,7 +292,7 @@ if(!mode){
 let steps=detailed[r.name],format=t=>{let people=app.people;try{app.people=portions();return formatStep(t,r)}finally{app.people=people}};
 html+='<div class="cols"><div class="box rail">'+ids.map((x,j)=>btn('<span>'+String(j+1).padStart(2,'0')+'</span>'+recipes[x].name+'<i>'+type(x)+'</i>','pick('+j+')',j===i)).join('')+'</div><div class="box"><div class="line"><h2>'+r.icon+' '+r.name+'</h2><div class="end">'+btn('换一道','document.getElementById(\'alternatives\').open=!document.getElementById(\'alternatives\').open')+'</div></div><small>'+type(ids[i])+'　·　约 '+r.time+' 分钟　·　约 ¥'+prices[ids[i]]*portions()/2+'</small><details id="alternatives"><summary>可替换菜品</summary><div class="line">'+(other.map(x=>btn(recipes[x].name,'swap('+x+')')).join('')||'暂无符合条件的替换菜')+'</div></details><h3>食材与调料</h3><div class="ingredients">'+[...r.items,...r.spices].map(([s,q,u])=>'<div>'+s+'<b>'+q*portions()/2+u+'</b></div>').join('')+'</div>'+(answers[1]?'<p>另备一小碟辣椒粉，'+(answers[1]===1?'吃时少量蘸取。':'单独上桌。')+'</p>':'')+'<h3>制作步骤</h3>'+steps.map((s,k)=>row('d'+ids[i]+'x'+k,'<b>'+(k+1)+' · '+s[0]+'</b><br><span class="tag">'+s[1]+'　'+s[2]+'</span><p style="color:#253d32">'+format(s[4])+'</p><small>看状态　'+format(s[5])+'</small><details><summary>这一步的小窍门</summary>'+format(s[6])+'</details>')).join('')+btn('下一道 →','pick('+(i+1)%count+')',true)+'</div></div>'
 }else if(mode===1){
-html+='<div class="box"><h2>一次买齐</h2><p>已合并同名同单位用料，按「我的厨房」库存计算缺口。勾选仅记录本次备齐进度。</p>'+['主料与配菜','调味料'].map((t,k)=>'<h3>'+t+'</h3>'+all.map(({name,q,u,k:cat},j)=>cat===k?row('b'+j,'<b>'+name+'　'+q+u+'</b>　<small>'+status(name,q,u).text+'</small>'):'').join('')).join('')+'</div>'
+html+='<div class="box"><h2>一次买齐</h2><p>已合并同名且单位可换算的用料，按「我的厨房」库存计算缺口。勾选仅记录本次备齐进度。</p>'+['主料与配菜','调味料'].map((t,k)=>'<h3>'+t+'</h3>'+all.map(({name,q,unit:u,k:cat,text},j)=>cat===k?row('b'+j,'<b>'+name+'　'+q+u+'</b>　<small>'+esc(text)+'</small>'):'').join('')).join('')+'</div>'
 }else{
 html+='<div class="box"><h2>先备料，再开火</h2><p>先洗切蔬菜，单独处理生肉。汤饭先安排，快炒菜临上桌再做。</p>'+[...ids].sort((x,y)=>rank(x)-rank(y)).map((x,j)=>row('c'+x,(j+1)+'　'+btn(recipes[x].name,'pick('+ids.indexOf(x)+')')+'　约 '+recipes[x].time+' 分钟')).join('')+'</div>'
 }
