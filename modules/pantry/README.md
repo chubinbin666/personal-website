@@ -1,5 +1,18 @@
 # 食材刚刚好 · pantry
 
+## 2026-12-29 · 工作台只读配餐接入点
+
+实查独立 Sites 工作台版本 22，源码 2869f525。客户端 client/output.mjs 的 readAnswer 调用同源 /commands，Worker 校验账号、确认、版本和预算。工作台仍需在受信任的同源厨房页面挂载：
+
+```js
+window.mountPantryAssistant({readAnswer, profile: () => selectedProfile})
+```
+
+selectedProfile 仅返回当前账号所选配置的 id、version、name，不传密钥。只在当前用户的厨房数据就绪后挂载。退出或切换账号须销毁页面和清除会话，避免共享设备上跨账号读到本地库存。不要把公开演示页指向私人服务。独立 HTML 默认仍为本地模式。每轮展示库存并确认，模型返回追问或新菜单，客户端计算缺口，未写入库存。尚未处理真实模型质量、自动禁忌核查、跨端库存及预算精算。
+
+在可解析 jsdom@26 的隔离开发环境执行 `node modules/pantry/assistant.test.mjs /path/to/workbench`。加载已核对的工作台检出，使用真实客户端及模拟 fetch。验证取消、追问、已选库存、缺口、文本安全与 429。未调用真实模型。下一步在工作台测试环境挂载，并验证账号隔离。
+
+
 2026-12-29 交接。先读根目录 AGENTS.md、docs/PROGRESS.md 与 docs/REQUIREMENTS.md。分支 feat/pantry-v4。检查同名 PR 和最新提交，继续同一工作。确认过的方向与候选方案分开记录，结束时更新进度及测试。
 
 ## 可运行基线
