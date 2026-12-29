@@ -1,5 +1,8 @@
 # personal-website · 个人数字工作台
 
+[模块索引与在研分支](docs/MODULES.md) · [食材刚刚好验收说明](modules/pantry/trial/README.md)
+
+
 [食材刚刚好 · pantry 接手入口](modules/pantry/README.md) · V4 独立交互原型，尚未接入主站。
 
 
