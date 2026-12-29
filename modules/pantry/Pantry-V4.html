@@ -296,7 +296,10 @@ html+='<div class="box"><h2>一次买齐</h2><p>已合并同名且单位可换�
 }else{
 html+='<div class="box"><h2>先备料，再开火</h2><p>先洗切蔬菜，单独处理生肉。汤饭先安排，快炒菜临上桌再做。</p>'+[...ids].sort((x,y)=>rank(x)-rank(y)).map((x,j)=>row('c'+x,(j+1)+'　'+btn(recipes[x].name,'pick('+ids.indexOf(x)+')')+'　约 '+recipes[x].time+' 分钟')).join('')+'</div>'
 }
-P.innerHTML=html;let rail=P.querySelector('.rail');if(rail)rail.scrollLeft=rail.querySelector('.on').offsetLeft-rail.offsetLeft-8;
+P.innerHTML=html;
+if(mode===1)window.batchButtons?.(P.querySelector('.box h2'),list(),'整桌菜单')
+if(mode===0)window.batchButtons?.(P.querySelector('.cols .box:last-child h3'),pantryRequirements(mealLines([{id:ids[i],people:portions()}]),app.pantry),r.name)
+let rail=P.querySelector('.rail');if(rail)rail.scrollLeft=rail.querySelector('.on').offsetLeft-rail.offsetLeft-8;
 }
 function rank(x){return x===1?0:[3,11,16,12].includes(x)?1:meat(x)?2:3}
 document.querySelector('.tabs').addEventListener('click',()=>P.innerHTML='');
@@ -368,6 +371,7 @@ render()
         box.append(p)
       })
       panel.append(box)
+      window.batchButtons?.(el,pantryRequirements(dish.lines,app.pantry),dish.name)
     }
     const h=document.createElement('h3')
     h.textContent='整桌用量与采购缺口'
@@ -377,6 +381,8 @@ render()
       el.textContent=r.name+' · 共需 '+r.q+r.unit+' · '+r.text
       panel.append(el)
     }
+    window.batchButtons?.(h,rows,'整桌菜单')
+    panel.refreshStock=()=>{if(h.isConnected)show(result,app.pantry)}
     action('收起',()=>panel.hidden=true)
   }
   function preview(){
