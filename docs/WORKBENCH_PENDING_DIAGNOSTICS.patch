@@ -1,0 +1,50 @@
+diff --git a/worker/index.mjs b/worker/index.mjs
+index 9310461..5966fd2 100644
+--- a/worker/index.mjs
++++ b/worker/index.mjs
+@@ -19,7 +19,7 @@ async function* generate(ticket,x,signal,send){
+   }catch(e){
+     if(e.finalUsage){
+       await ticket.settle(e.finalUsage)
+-      throw new SafeError('模型未返回完整正文，已按供应商返回的用量结算。',502)
++      throw new SafeError(e.message+'，已按供应商返回的用量结算。',502)
+     }
+     if(e.status===502)throw new SafeError(e.message,502)
+     throw new SafeError('生成未完整结束，请检查模型和网络。未知用量会保留预留金额。',502)
+diff --git a/worker/stream.mjs b/worker/stream.mjs
+index a76725e..1c98dac 100644
+--- a/worker/stream.mjs
++++ b/worker/stream.mjs
+@@ -18,7 +18,7 @@ export async function* streamAnswer(env,{model,history,command,searchSummary},si
+   if(searchSummary&&profile.provider==='DeepSeek'&&/^deepseek-(?:flash|v4-)/i.test(profile.model))body.thinking={type:'disabled'}
+   const response=await send(url,{method:'POST',redirect:'error',signal:AbortSignal.any([signal,AbortSignal.timeout(45000)]),
+     headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(body)})
+-  let usage,finished=false
++  let usage,finished=false,finishReason=null,reasoning=false
+   function complete(u){
+     const input=u?.input_tokens??u?.prompt_tokens,output=u?.output_tokens??u?.completion_tokens
+     const result={done:true,tokens:Number.isSafeInteger(u?.total_tokens)&&u.total_tokens>=0?u.total_tokens:null}
+@@ -41,7 +41,7 @@ export async function* streamAnswer(env,{model,history,command,searchSummary},si
+       const data=line.slice(5).trim()
+       if(ds&&data==='[DONE]'){
+         if(!finished||!size){
+-          const err=Error('模型未返回完整正文')
++          const err=Object.assign(Error(finishReason==='length'?'模型输出达到长度上限，回答未完成':reasoning&&!size?'模型仅返回了思考内容，没有返回回答正文':'模型未返回完整正文'),{status:502})
+           err.finalUsage=complete(usage).usage
+           throw err
+         }
+@@ -65,12 +65,13 @@ export async function* streamAnswer(env,{model,history,command,searchSummary},si
+       if(ds){
+         if(event.error)throw Error()
+         const choice=event.choices?.[0]
++        if(choice?.delta?.reasoning_content)reasoning=true
+         const delta=choice?.delta?.content
+         if(delta){
+           if(typeof delta!=='string'||(size+=delta.length)>8000)throw Error()
+           yield {delta}
+         }
+-        if(choice?.finish_reason)finished=choice.finish_reason==='stop'
++        if(choice?.finish_reason){finishReason=choice.finish_reason;finished=finishReason==='stop'}
+         if(event.usage)usage=event.usage
+         continue
+       }
