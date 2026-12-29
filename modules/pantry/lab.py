@@ -18,7 +18,7 @@ with sync_playwright() as p:
      return r.fulfill(json={'vault':{'profiles':[{'id':i,'version':who+i} for i in ['first','second']],'cap':5,'daily':1},'models':['first','second']})
     if x['action']=='stream':
      sent.append(x)
-     dish={'name':'炒鸡蛋','lines':[dict(name='鸡蛋',unit='个',q=3,k=0)],'steps':['打蛋']}
+     dish={'name':'炒鸡蛋','lines':[dict(name='鸡蛋',unit='个',q=3,k=0),dict(name='菠菜',unit='克',q=200,k=0),dict(name='盐',unit='克',q=2,k=1)],'steps':['打蛋']}
      return r.fulfill(body=json.dumps({'delta':json.dumps({'dishes':[dish]})})+'\n{"done":true}\n')
     return r.fulfill(json={})
    f=root/(path or 'index.html')
@@ -53,6 +53,35 @@ with sync_playwright() as p:
   t.click('text=确认本次发送')
   t.wait_for_selector('text=还差 1个')
   assert len(sent)==1 and sent[0]['version']=='Asecond'
+  def batch(scope,action):
+   t.locator(scope).get_by_role('button',name=action).last.click()
+   t.wait_for_selector('#batch[open]')
+  def confirm():
+   t.click('#batch .primary')
+   ready()
+  batch('#pantry-ai','按缺口采购')
+  assert t.get_by_label('鸡蛋实际数量').input_value()=='1'
+  t.get_by_label('选择鸡蛋').uncheck()
+  t.get_by_label('菠菜实际数量').fill('350')
+  confirm()
+  assert t.evaluate('[app.pantry.鸡蛋.qty,app.pantry.菠菜.qty,app.pantry.盐.qty]')==[2,350,2]
+  batch('#pantry-ai','烹饪完成')
+  t.get_by_label('鸡蛋实际数量').fill('1')
+  t.get_by_label('菠菜实际数量').fill('400')
+  confirm()
+  assert t.locator('#batch [role=alert]').inner_text().startswith('菠菜')
+  assert t.evaluate('[app.pantry.鸡蛋.qty,app.pantry.菠菜.qty]')==[2,350]
+  t.click('#batch button[type=button]')
+  batch('#pantry-ai','烹饪完成')
+  t.get_by_label('选择鸡蛋').uncheck()
+  confirm()
+  assert t.evaluate('[app.pantry.菠菜.qty,app.pantry.盐.owned]')==[150,False]
+  t.evaluate('page(1)')
+  batch('#plan','按缺口采购')
+  t.keyboard.press('Escape')
+  t.evaluate('pick(0)')
+  batch('#plan','烹饪完成')
+  t.keyboard.press('Escape')
   stale=b.new_page()
   stale.route('**/*',route)
   stale.goto('http://localhost/pantry.html')
