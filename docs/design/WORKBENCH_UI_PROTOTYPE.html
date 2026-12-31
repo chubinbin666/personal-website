@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CBB Home · 个人工作台</title>
+<style>
+:root{
+  --bg:#FAF9F6;
+  --rail:#F3F2ED;
+  --surface:#FFFFFF;
+  --wash:#F5F4EF;
+  --ink:#17191C;
+  --ink-2:#666970;
+  --ink-3:#9A9DA4;
+  --line:#E6E4DD;
+  --line-strong:#CFCBC2;
+  --accent:#203C5B;
+  --accent-soft:#EDF2F7;
+  --accent-line:#B8CADC;
+  --ok:#2C6E54;
+  --warn:#9A6525;
+  --danger:#A64540;
+  --radius:12px;
+  --font:"SF Pro Text",-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#141518;--rail:#181A1E;--surface:#1D1F24;--wash:#202329;
+    --ink:#F2F2F4;--ink-2:#A9ADB6;--ink-3:#767B85;
+    --line:#2B2E35;--line-strong:#3D414A;
+    --accent:#9BC0E6;--accent-soft:#1C2835;--accent-line:#32485E;
+    --ok:#78C2A0;--warn:#D4A460;--danger:#DE8B85;
+  }
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.7;-webkit-font-smoothing:antialiased}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.app{display:flex;height:100vh}
+
+/* ── Rail ───────────────────────────────────────────── */
+.sidebar{width:224px;flex:0 0 224px;background:var(--rail);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:0 0 20px}
+.brand{height:68px;flex:0 0 68px;display:flex;align-items:center;gap:9px;padding:0 26px}
+.brand-mark{width:18px;height:18px;border-left:2px solid var(--accent);border-bottom:2px solid var(--accent);transform:translateY(-2px)}
+.brand-name{font-size:11px;font-weight:600;letter-spacing:.22em;color:var(--ink)}
+.nav-scroll{flex:1;overflow-y:auto;padding:6px 0 16px}
+.nav-scroll::-webkit-scrollbar{width:3px}
+.nav-scroll::-webkit-scrollbar-thumb{background:var(--line-strong)}
+.nav-group{margin-top:24px}
+.nav-label{padding:0 26px;margin:0 0 8px;font-size:9.5px;letter-spacing:.18em;color:var(--ink-3)}
+.nav-item{position:relative;display:flex;align-items:center;gap:10px;width:100%;padding:7px 26px;border:0;background:transparent;color:var(--ink-2);text-align:left;font-size:12.5px;transition:color .16s}
+.nav-item:before{content:"";position:absolute;left:0;top:5px;bottom:5px;width:2px;background:transparent;transition:background .16s}
+.nav-item:hover{color:var(--ink)}
+.nav-item.active{color:var(--ink);font-weight:500}
+.nav-item.active:before{background:var(--accent)}
+.nav-item .meta{margin-left:auto;font-size:10px;color:var(--ink-3);font-weight:400;letter-spacing:.02em}
+.sidebar-foot{padding:16px 26px 0;border-top:1px solid var(--line);font-size:10px;line-height:1.8;color:var(--ink-3)}
+
+/* ── Frame ──────────────────────────────────────────── */
+.main{flex:1;min-width:0;height:100vh;display:flex;flex-direction:column}
+.topbar{height:68px;flex:0 0 68px;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:0 44px;border-bottom:1px solid var(--line)}
+.menu-btn{display:none;border:0;background:transparent;padding:6px;font-size:17px;color:var(--ink)}
+.crumb{font-size:11.5px;letter-spacing:.06em;color:var(--ink-3)}
+.crumb strong{color:var(--ink);font-weight:500}
+.top-right{display:flex;align-items:center;gap:18px;font-size:11px;color:var(--ink-2)}
+.agent-switch{border:0;background:transparent;padding:0;display:inline-flex;align-items:center;gap:7px;font-size:11.5px;color:var(--ink-2)}
+.agent-switch:hover{color:var(--accent)}
+.agent-switch .dot{width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.budget-mini{display:flex;align-items:center;gap:9px;color:var(--ink-3)}
+.budget-bar{width:36px;height:2px;background:var(--line-strong);display:block}
+.budget-bar i{display:block;height:100%;width:9%;background:var(--accent)}
+.avatar{width:26px;height:26px;border:1px solid var(--line-strong);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10.5px;color:var(--ink-2)}
+
+.scroll{flex:1;overflow-y:auto;padding:0 44px 80px}
+.scroll::-webkit-scrollbar{width:5px}
+.scroll::-webkit-scrollbar-thumb{background:var(--line-strong);border-radius:5px}
+.view{display:none;max-width:720px;margin:0 auto}
+.view.active{display:block;animation:rise .26s ease}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ── New conversation ──────────────────────────────── */
+.new{padding-top:88px}
+.date-line{font-size:11px;letter-spacing:.12em;color:var(--ink-3);margin:0 0 18px}
+.greeting{font-size:38px;font-weight:300;letter-spacing:-.035em;line-height:1.25;margin:0 0 12px}
+.subtitle{font-size:13.5px;color:var(--ink-2);margin:0 0 44px;font-weight:300}
+.console{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px 14px;transition:border-color .2s}
+.console:focus-within{border-color:var(--accent-line)}
+.console input{width:100%;border:0;outline:0;background:transparent;font-size:16.5px;font-weight:300;padding:2px 0 22px;letter-spacing:-.01em}
+.console input::placeholder{color:var(--ink-3)}
+.console-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:12px}
+.hints{display:flex;align-items:center;gap:16px;font-size:11px;color:var(--ink-3);flex-wrap:wrap}
+.hint-key{color:var(--ink-2);font-size:11.5px}
+.send-btn{width:32px;height:32px;border-radius:50%;border:1px solid var(--accent);background:var(--accent);color:var(--bg);display:flex;align-items:center;justify-content:center;font-size:15px;flex:0 0 32px;transition:opacity .16s,transform .16s}
+.send-btn:hover{opacity:.88;transform:translateY(-1px)}
+.section-label{font-size:9.5px;letter-spacing:.18em;color:var(--ink-3);margin:56px 0 8px}
+.section-label:first-child{margin-top:0}
+.prompt-row{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;padding:15px 0;border:0;border-bottom:1px solid var(--line);background:transparent;text-align:left;font-size:15px;font-weight:300;letter-spacing:-.01em;transition:padding-left .2s,color .2s}
+.prompt-row:hover{padding-left:8px;color:var(--accent)}
+.prompt-row .arrow{color:var(--ink-3);font-size:16px;font-weight:200}
+.prototype-note{margin-top:64px;padding-top:16px;border-top:1px solid var(--line);font-size:10px;color:var(--ink-3);letter-spacing:.02em}
+
+/* ── Text rows ─────────────────────────────────────── */
+.list-row{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;padding:17px 0;border-bottom:1px solid var(--line);width:100%;border-left:0;border-right:0;border-top:0;background:transparent;text-align:left}
+.list-row.clickable:hover .row-title{color:var(--accent)}
+.row-title{font-size:14px;font-weight:500;margin:0 0 4px;transition:color .15s}
+.row-desc{font-size:12px;color:var(--ink-2);margin:0;line-height:1.75}
+.row-side{flex:0 0 auto;font-size:11.5px;color:var(--accent);border:0;background:transparent;padding:2px 0;white-space:nowrap}
+.row-side:hover{text-decoration:underline}
+.tag{font-size:10px;color:var(--ink-3);white-space:nowrap;letter-spacing:.03em}
+.tag.on{color:var(--ok)}
+.tag.warn{color:var(--warn)}
+.row-side .arrow{color:var(--ink-3);margin-left:4px}
+.page{padding-top:56px}
+.page-title{font-size:28px;font-weight:300;letter-spacing:-.03em;margin:0 0 8px}
+.page-sub{font-size:12.5px;color:var(--ink-2);margin:0 0 36px;font-weight:300}
+.page-actions{display:flex;gap:22px;margin-top:22px;flex-wrap:wrap}
+.foot-note{font-size:11.5px;color:var(--ink-3);margin-top:24px;line-height:1.9}
+
+/* ── Thread ────────────────────────────────────────── */
+.thread{padding-top:44px;padding-bottom:24px}
+.thread-kicker{font-size:10px;letter-spacing:.14em;color:var(--ink-3);margin:0 0 8px}
+.thread-title{font-size:24px;font-weight:300;letter-spacing:-.025em;margin:0 0 34px}
+.user-line{text-align:right;color:var(--ink-2);font-size:13.5px;font-weight:300;margin:0 0 10px}
+.msg{padding:0 0 30px}
+.msg-meta{font-size:10px;letter-spacing:.06em;color:var(--ink-3);margin:0 0 10px}
+.msg-body{font-size:14.5px;line-height:1.95;margin:0 0 10px;letter-spacing:-.005em}
+.msg-actions{display:flex;gap:16px;opacity:0;transition:opacity .16s;margin-top:8px}
+.msg:hover .msg-actions{opacity:1}
+.msg-act{border:0;background:transparent;padding:0;font-size:10.5px;color:var(--ink-3)}
+.msg-act:hover{color:var(--accent)}
+.source-line{font-size:11px;color:var(--ink-3);margin:0}
+.source-line b{font-weight:500;color:var(--ink-2);margin-right:6px}
+.note-line{font-size:12px;line-height:1.85;color:var(--ink-2);border-left:2px solid var(--warn);padding-left:16px;margin:4px 0 26px}
+
+/* ── Draft as document ─────────────────────────────── */
+.draft-doc{border-top:1px solid var(--line-strong);border-bottom:1px solid var(--line-strong);padding:26px 0 24px}
+.draft-head{display:flex;align-items:baseline;justify-content:space-between;gap:14px;margin-bottom:22px}
+.draft-head h2{font-size:16px;font-weight:500;margin:0;letter-spacing:-.01em}
+.draft-status{font-size:10.5px;color:var(--warn);white-space:nowrap}
+.draft-status.ok{color:var(--ok)}
+.draft-content{font-size:14.5px;line-height:2;margin:0 0 22px;white-space:pre-wrap}
+.draft-content textarea{width:100%;border:1px solid var(--accent-line);border-radius:8px;background:var(--surface);padding:14px 16px;font-size:14.5px;line-height:1.9;resize:vertical;outline:0}
+.meta-list{display:flex;flex-direction:column;gap:7px;font-size:11px;color:var(--ink-3);margin-bottom:24px}
+.meta-list .warn{color:var(--warn)}
+.actions{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.btn{border:1px solid var(--line-strong);background:transparent;border-radius:7px;padding:8px 18px;font-size:12px;color:var(--ink);transition:border-color .16s,background .16s}
+.btn:hover{border-color:var(--accent-line);background:var(--accent-soft)}
+.btn-primary{border-color:var(--accent);background:var(--accent);color:var(--bg)}
+.btn-primary:hover{background:var(--accent);border-color:var(--accent);opacity:.9}
+.btn-text{border:0;background:transparent;padding:6px 0;font-size:12px;color:var(--ink-2)}
+.btn-text:hover{color:var(--accent)}
+.result{border-left:2px solid var(--ok);padding-left:20px}
+.result.warn{border-left-color:var(--warn)}
+.result.danger{border-left-color:var(--danger)}
+.result h2{font-size:18px;font-weight:400;letter-spacing:-.02em;margin:0 0 12px}
+.result h2.ok{color:var(--ok)}
+.result h2.danger{color:var(--danger)}
+.result p{font-size:13.5px;line-height:1.9;color:var(--ink-2);margin:0 0 22px}
+
+/* ── Persistent thread composer ───────────────────── */
+.dock{display:none;flex:0 0 auto;border-top:1px solid var(--line);background:var(--bg);padding:14px 44px calc(16px + env(safe-area-inset-bottom))}
+.dock.show{display:block}
+.dock-in{max-width:720px;margin:0 auto;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:11px 16px 9px;transition:border-color .18s}
+.dock-in:focus-within{border-color:var(--accent-line)}
+.dock input{width:100%;border:0;outline:0;background:transparent;font-size:13.5px;padding:2px 0 10px}
+.dock input::placeholder{color:var(--ink-3)}
+.dock-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:9px}
+.tool-row{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.tool-toggle{border:0;background:transparent;padding:0;font-size:11px;color:var(--ink-3);transition:color .15s}
+.tool-toggle:hover,.tool-toggle.on{color:var(--accent)}
+.dock .send-btn{width:28px;height:28px;flex-basis:28px;font-size:13px}
+.fee-note{font-size:10px;color:var(--ink-3);text-align:center;margin-top:8px}
+
+/* ── App detail panels ─────────────────────────────── */
+.app-panel{display:none}
+.app-panel.active{display:block}
+.scrim{display:none;position:fixed;inset:0;background:rgba(18,20,24,.32);z-index:30}
+
+@media (max-width:860px){
+  .sidebar{position:fixed;left:0;top:0;bottom:0;z-index:40;transform:translateX(-100%);transition:transform .24s ease;box-shadow:0 16px 40px rgba(0,0,0,.12)}
+  .sidebar.open{transform:none}
+  .scrim.show{display:block}
+  .menu-btn{display:block}
+  .topbar{padding:0 18px;height:58px;flex-basis:58px}
+  .budget-mini{display:none}
+  .scroll{padding:0 20px 48px}
+  .new{padding-top:44px}
+  .greeting{font-size:30px}
+  .subtitle{margin-bottom:30px}
+  .dock{padding:10px 14px calc(12px + env(safe-area-inset-bottom))}
+  .page,.thread{padding-top:30px}
+  .msg-actions{opacity:1}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand"><span class="brand-mark"></span><span class="brand-name">CBB HOME</span></div>
+    <div class="nav-scroll">
+      <div class="nav-group">
+        <p class="nav-label">对话</p>
+        <button class="nav-item active" data-view="new" type="button">新建对话</button>
+        <button class="nav-item" data-view="history" type="button">历史与归档</button>
+        <button class="nav-item" data-view="temp" type="button">临时聊天</button>
+      </div>
+      <div class="nav-group">
+        <p class="nav-label">应用</p>
+        <button class="nav-item" data-panel="notes" type="button">个人笔记<span class="meta">3.1.0</span></button>
+        <button class="nav-item" data-panel="travel" type="button">旅行<span class="meta">1.0.0</span></button>
+        <button class="nav-item" data-panel="house" type="button">房产<span class="meta">规划中</span></button>
+      </div>
+      <div class="nav-group">
+        <p class="nav-label">能力</p>
+        <button class="nav-item" data-view="agents" type="button">智能体<span class="meta">2</span></button>
+        <button class="nav-item" data-view="skills" type="button">技能<span class="meta">3</span></button>
+        <button class="nav-item" data-view="connectors" type="button">MCP 连接<span class="meta">4</span></button>
+        <button class="nav-item" data-view="models" type="button">模型管理</button>
+      </div>
+      <div class="nav-group">
+        <p class="nav-label">系统</p>
+        <button class="nav-item" data-view="memory" type="button">记忆与同步</button>
+        <button class="nav-item" data-view="activity" type="button">操作记录</button>
+        <button class="nav-item" data-view="settings" type="button">设置与指南</button>
+      </div>
+    </div>
+    <div class="sidebar-foot">手机与电脑同一网址 · 同一份云端数据<br>公开内容匿名可读，私人内容需登录</div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div style="display:flex;align-items:center;gap:14px;min-width:0">
+        <button class="menu-btn" id="menuBtn" type="button" aria-label="打开菜单">☰</button>
+        <div class="crumb"><strong id="crumbCurrent">新建对话</strong></div>
+        <button class="agent-switch" data-view="agents" type="button"><span class="dot"></span><span id="topAgent">全能助手</span><span>›</span></button>
+      </div>
+      <div class="top-right">
+        <div class="budget-mini"><span>本月 ¥0.42 / ¥5</span><span class="budget-bar"><i></i></span></div>
+        <div class="avatar" title="已登录">C</div>
+      </div>
+    </header>
+
+    <div class="scroll" id="scroll">
+      <!-- NEW CONVERSATION -->
+      <section class="view active new" data-view="new">
+        <p class="date-line">2026 年 12 月 29 日 · 星期二</p>
+        <h1 class="greeting">下午好</h1>
+        <p class="subtitle">一句话把事情办妥。先查真实资料，改你的东西之前先给你看一眼。</p>
+        <div class="console">
+          <input id="mainInput" type="text" placeholder="想做什么？说一句话" autocomplete="off">
+          <div class="console-bar">
+            <div class="hints"><span><span class="hint-key">@</span> 选应用或助手</span><span><span class="hint-key">/</span> 选技能</span><span>写入需你确认</span></div>
+            <button class="send-btn" id="sendBtn" type="button" aria-label="发送">↑</button>
+          </div>
+        </div>
+        <p class="section-label">试试这样问</p>
+        <button class="prompt-row" data-run="chat" type="button"><span>今天北京天气怎么样？明天呢？</span><span class="arrow">›</span></button>
+        <button class="prompt-row" data-run="tools" type="button"><span>用 GitHub 看看我最近提交了什么</span><span class="arrow">›</span></button>
+        <button class="prompt-row" data-run="draft" type="button"><span>把最近提交整理成项目更新，存进笔记</span><span class="arrow">›</span></button>
+        <button class="prompt-row" data-run="error" type="button"><span>上游限流时，页面会怎么提示？</span><span class="arrow">›</span></button>
+        <p class="prototype-note">界面设计原型 · 依据 GitHub 仓库核心目标与 V7.3 已实现功能重排，非线上验收结果。</p>
+      </section>
+
+      <!-- HISTORY & ARCHIVE (includes active conversation) -->
+      <section class="view page" data-view="history">
+        <h1 class="page-title">历史与归档</h1>
+        <p class="page-sub">所有对话都在这里，包含当前正在进行的这一条。归档内容不参与上下文。</p>
+        <p class="section-label" style="margin-top:0">进行中</p>
+        <div class="list-row clickable"><div><p class="row-title" id="activeTitleInHistory">今天北京天气怎么样？明天呢？</p><p class="row-desc">当前会话 · 多轮上下文 · 可接着聊</p></div><button class="row-side" data-run="chat" type="button">继续<span class="arrow">›</span></button></div>
+        <p class="section-label">最近</p>
+        <div class="list-row clickable"><div><p class="row-title">上海明天天气</p><p class="row-desc">天气查询 · 上游限流（HTTP 429）</p></div><button class="row-side" data-run="error" type="button">打开<span class="arrow">›</span></button></div>
+        <div class="list-row clickable"><div><p class="row-title">把最近提交整理成项目更新</p><p class="row-desc">GitHub 只读 + 笔记草稿</p></div><button class="row-side" data-run="draft" type="button">打开<span class="arrow">›</span></button></div>
+        <p class="section-label">已归档</p>
+        <div class="list-row"><div><p class="row-title">老君山一日游路线</p><p class="row-desc">归档于 2026/12/20 · 已固化到旅行应用</p></div><span class="tag">不参与上下文</span></div>
+      </section>
+
+      <!-- TEMP -->
+      <section class="view page" data-view="temp">
+        <h1 class="page-title">临时聊天</h1>
+        <p class="page-sub">不进入历史、不写入任何应用，也不计入长期记忆；适合随口试一句。</p>
+        <div class="console" style="margin-top:28px">
+          <input id="tempInput" type="text" placeholder="随口问一句，不留下记录" autocomplete="off">
+          <div class="console-bar"><div class="hints"><span>不保存历史 · 不写入应用 · 仍受预算上限约束</span></div><button class="send-btn" id="tempSend" type="button" aria-label="发送">↑</button></div>
+        </div>
+      </section>
+
+      <!-- THREAD: natural multi-turn -->
+      <section class="view thread" data-view="chat">
+        <p class="thread-kicker">进行中的对话</p>
+        <h1 class="thread-title thread-title-js">今天北京天气怎么样？明天呢？</h1>
+        <p class="user-line" id="chatQ1">今天北京天气怎么样？</p>
+        <div class="msg">
+          <p class="msg-meta" id="chatMeta1">全能助手 · 已查天气 · 16:30</p>
+          <p class="msg-body" id="chatA1">北京今天晴，最低 -6°C、最高 3.5°C；15:45 实测 2.3°C，体感 -1.8°C，湿度 29%。出门建议厚外套。</p>
+          <p class="source-line" id="chatSrc1"><b>来源</b>Open-Meteo · 查询于 16:30 · PM2.5 为服务预估值 84.3，非现场监测</p>
+          <div class="msg-actions"><button class="msg-act" type="button">编辑为新问题</button><button class="msg-act" type="button">复制</button><button class="msg-act" type="button">重新生成</button></div>
+        </div>
+        <p class="user-line">明天呢？</p>
+        <div class="msg">
+          <p class="msg-meta">全能助手 · 接着上面的「北京」回答</p>
+          <p class="msg-body">明天北京延续晴冷，早晚更凉，建议加围巾。要我把这两天的天气记进笔记吗？</p>
+          <div class="msg-actions"><button class="msg-act" type="button">编辑为新问题</button><button class="msg-act" type="button">复制</button><button class="msg-act" type="button">重新生成</button></div>
+        </div>
+      </section>
+
+      <!-- THREAD: authorized read-only tool -->
+      <section class="view thread" data-view="tools">
+        <p class="thread-kicker">进行中的对话</p>
+        <h1 class="thread-title thread-title-js">用 GitHub 看看我最近提交了什么</h1>
+        <p class="user-line">用 GitHub 看看我最近提交了什么</p>
+        <div class="msg">
+          <p class="msg-meta">已调用 GitHub 只读（官方授权）· 16:32</p>
+          <p class="msg-body">最近 3 次提交：更新工作台交接文档、笔记回收站修复、城市消歧。最新一条来自私有仓库 personal-website。</p>
+          <p class="source-line"><b>来源</b>GitHub 提交记录 · 只读 · 不持有令牌明文，不继承其他平台登录</p>
+          <div class="msg-actions"><button class="msg-act" type="button">编辑为新问题</button><button class="msg-act" type="button">复制</button><button class="msg-act" type="button">重新生成</button></div>
+        </div>
+        <p class="note-line">若已解绑 GitHub，这里不会猜答案，只会明确告诉你「缺少 GitHub 只读授权」。</p>
+      </section>
+
+      <!-- THREAD: draft preview -->
+      <section class="view thread" data-view="draft">
+        <p class="thread-kicker">进行中的对话</p>
+        <h1 class="thread-title thread-title-js">把最近提交整理成项目更新，存进笔记</h1>
+        <p class="user-line">把最近提交整理成项目更新，存进笔记</p>
+        <div class="draft-doc">
+          <div class="draft-head"><h2>草稿 · 笔记 / 项目动态</h2><span class="draft-status" id="draftStatus">待你确认 · 尚未写入</span></div>
+          <div class="draft-content" id="draftContent">12 月 29 日项目更新
+交接文档更新、笔记回收站修复、城市消歧三项，附 GitHub 提交时间与链接。</div>
+          <div class="meta-list">
+            <span>来源：GitHub 只读提交 · 16:32 · 技能：项目周报</span>
+            <span class="warn">提醒：将新增一条，不覆盖同名旧笔记</span>
+          </div>
+          <div class="actions draft-actions" id="draftActions">
+            <button class="btn btn-primary" data-run="saved" type="button">确认保存</button>
+            <button class="btn-text" id="editDraft" type="button">改一下</button>
+            <button class="btn-text" data-run="cancelled" type="button">取消</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- THREAD: saved -->
+      <section class="view thread" data-view="saved">
+        <p class="thread-kicker">进行中的对话</p>
+        <h1 class="thread-title thread-title-js">把最近提交整理成项目更新，存进笔记</h1>
+        <p class="user-line">把最近提交整理成项目更新，存进笔记</p>
+        <div class="result">
+          <h2 class="ok">已保存，只存了这一条</h2>
+          <p>笔记 / 项目动态 · 记录 #N-261229-01 · 16:33。来源、技能版本与提醒一并归档，可随时回看或撤销。网络重试或连点不会重复保存。</p>
+          <div class="actions"><button class="btn" data-panel="notes" type="button">打开笔记</button><button class="btn-text" data-view="new" type="button">再说一句</button></div>
+        </div>
+      </section>
+
+      <!-- THREAD: cancelled -->
+      <section class="view thread" data-view="cancelled">
+        <p class="thread-kicker">进行中的对话</p>
+        <h1 class="thread-title thread-title-js">把最近提交整理成项目更新，存进笔记</h1>
+        <p class="user-line">把最近提交整理成项目更新，存进笔记</p>
+        <div class="result warn">
+          <h2>已取消，什么都没改</h2>
+          <p>笔记没有新增也没有改动。刚才查到的 GitHub 资料仍可查看。</p>
+          <div class="actions"><button class="btn" data-run="draft" type="button">重新看草稿</button><button class="btn-text" data-view="new" type="button">回到新建对话</button></div>
+        </div>
+      </section>
+
+      <!-- THREAD: structured error -->
+      <section class="view thread" data-view="error">
+        <p class="thread-kicker">进行中的对话</p>
+        <h1 class="thread-title thread-title-js">上海明天天气</h1>
+        <p class="user-line">上海明天天气</p>
+        <div class="result danger">
+          <h2 class="danger">天气查询失败，未调用模型</h2>
+          <p>原因：Open-Meteo 返回 HTTP 429（上游限流），不是你的输入有问题。本次未产生模型费用；已保留问题与上下文，可以稍后重试或先看其他来源。</p>
+          <div class="actions"><button class="btn btn-primary" type="button">重试查询</button><button class="btn" data-run="chat" type="button">看看正常回答的样子</button><button class="btn-text" type="button">编辑为新问题</button></div>
+        </div>
+        <p class="foot-note">改进点：不再只显示「network error」，而是说明失败在哪一步、是否计费、下一步能做什么。</p>
+      </section>
+
+      <!-- APPS (one detail page per app, no extra management page) -->
+      <section class="view page" data-view="apps">
+        <div class="app-panel active" data-panel="notes">
+          <h1 class="page-title">个人笔记</h1>
+          <p class="page-sub">内置应用 · 3.1.0 · 关掉智能入口后仍可完整手动使用。</p>
+          <div class="list-row"><div><p class="row-title">三级目录与搜索</p><p class="row-desc">按目录整理、全文搜索、回收站恢复；删除标记会被前端正确识别</p></div></div>
+          <div class="list-row"><div><p class="row-title">导出与恢复</p><p class="row-desc">JSON / Markdown 导出；导入只创建副本，不覆盖原件与版本</p></div></div>
+          <div class="list-row"><div><p class="row-title">AI 写入保护</p><p class="row-desc">改动先出对比草稿，确认一次仅写入一条；版本冲突提示先刷新</p></div><span class="tag on">已启用</span></div>
+          <p class="foot-note">仅本应用受上述 AI 权限约束；智能入口可在「设置与指南」一键停用，停用后手动路径照常可用。</p>
+        </div>
+        <div class="app-panel" data-panel="travel">
+          <h1 class="page-title">旅行</h1>
+          <p class="page-sub">内置应用 · 1.0.0 · 真实来源与查询时间随内容保留。</p>
+          <div class="list-row"><div><p class="row-title">攻略结构</p><p class="row-desc">路线、交通、门票、天气分开列，每条附来源与核验日期</p></div></div>
+          <div class="list-row"><div><p class="row-title">阅读方式</p><p class="row-desc">长攻略独立一页阅读，手机上不塞进聊天气泡</p></div></div>
+          <div class="list-row"><div><p class="row-title">已固化内容</p><p class="row-desc">老君山一日游路线 · 归档于 2026/12/20</p></div><span class="tag on">已启用</span></div>
+          <p class="foot-note">仅本应用受上述来源与写入约束；智能入口停用后仍可手动查看与整理攻略。</p>
+        </div>
+        <div class="app-panel" data-panel="house">
+          <h1 class="page-title">房产</h1>
+          <p class="page-sub">规划中 · 尚未开放入口，不放无效按钮。</p>
+          <div class="list-row"><div><p class="row-title">当前状态</p><p class="row-desc">等待核心链路验收通过后再决定范围与上线方式</p></div><span class="tag">规划中</span></div>
+        </div>
+      </section>
+
+      <!-- AGENTS -->
+      <section class="view page" data-view="agents">
+        <h1 class="page-title">智能体</h1>
+        <p class="page-sub">空白、模板或 AI 草稿新建；各自配模型、角色指令与能力绑定。</p>
+        <div class="list-row"><div><p class="row-title">项目更新助手</p><p class="row-desc">角色：只起草项目动态 · 技能：项目周报 ×1 · 连接器：GitHub 只读 ×1 · 写入笔记需确认</p></div><button class="row-side" data-agent="项目更新助手" data-run="draft" type="button">用它对话<span class="arrow">›</span></button></div>
+        <div class="list-row"><div><p class="row-title">全能助手 <span class="tag">默认</span></p><p class="row-desc">日常多轮问答与上下文 · 天气、新闻与已安装应用只读</p></div><button class="row-side" data-agent="全能助手" data-run="chat" type="button">用它对话<span class="arrow">›</span></button></div>
+        <div class="page-actions"><button class="btn-text" type="button">+ 空白新建</button><button class="btn-text" type="button">从模板新建</button><button class="btn-text" type="button">AI 生成草稿</button></div>
+      </section>
+
+      <!-- SKILLS -->
+      <section class="view page" data-view="skills">
+        <h1 class="page-title">技能</h1>
+        <p class="page-sub">Skill 定义工作方法；导入前先预览来源与原文。</p>
+        <div class="list-row"><div><p class="row-title">项目周报</p><p class="row-desc">把提交记录整理为项目动态草稿 · 绑定：项目更新助手</p></div><span class="tag on">已启用</span></div>
+        <div class="list-row"><div><p class="row-title">技能搜索与导入</p><p class="row-desc">对话创建与修改 · 公开目录预览原文 · Markdown / ZIP 导入 · 版本回退</p></div><button class="row-side" type="button">管理<span class="arrow">›</span></button></div>
+        <div class="list-row"><div><p class="row-title">导入记录</p><p class="row-desc">最近一次：技能已导入 · 2026/12/28 20:02:10</p></div><button class="row-side" data-view="activity" type="button">查看<span class="arrow">›</span></button></div>
+      </section>
+
+      <!-- CONNECTORS -->
+      <section class="view page" data-view="connectors">
+        <h1 class="page-title">MCP 连接</h1>
+        <p class="page-sub">工具需逐项授权；读与写分开，撤销后立即失效。</p>
+        <div class="list-row"><div><p class="row-title">GitHub · 官方授权只读</p><p class="row-desc">读取最近提交，不继承其他平台登录，不保存令牌明文</p></div><span class="tag on">已授权</span></div>
+        <div class="list-row"><div><p class="row-title">服务发现与批量导入</p><p class="row-desc">登记服务地址、批量 JSON 导入、只读试跑</p></div><button class="row-side" type="button">管理<span class="arrow">›</span></button></div>
+        <div class="list-row"><div><p class="row-title">权限与撤销</p><p class="row-desc">逐项授权、写权限单独确认、解绑后相关工具拒绝调用并说明原因</p></div></div>
+      </section>
+
+      <!-- MODELS -->
+      <section class="view page" data-view="models">
+        <h1 class="page-title">模型管理</h1>
+        <p class="page-sub">模型连接、预算与费用确认；任何付费调用都先让你确认。</p>
+        <div class="list-row"><div><p class="row-title">DeepSeek · deepseek-flash</p><p class="row-desc">默认模型 · 按供应商有效用量结算，未知用量保留预留</p></div><span class="tag on">已连接</span></div>
+        <div class="list-row"><div><p class="row-title">自动选择</p><p class="row-desc">按任务类型选择已授权模型，不擅自升级付费档位</p></div></div>
+        <div class="list-row"><div><p class="row-title">预算与费用确认</p><p class="row-desc">日 / 月上限自设，到顶停止新付费调用；发送前确认搜索词与模型费用</p></div><button class="row-side" data-view="settings" type="button">¥0.42 / ¥5<span class="arrow">›</span></button></div>
+      </section>
+
+      <!-- MEMORY -->
+      <section class="view page" data-view="memory">
+        <h1 class="page-title">记忆与同步</h1>
+        <p class="page-sub">跨设备同步与上下文边界，自己可以随时查看和清理。</p>
+        <div class="list-row"><div><p class="row-title">跨设备同步</p><p class="row-desc">手机与电脑同一个网址、同一份云端数据；另一设备改过会提示先刷新，不覆盖</p></div></div>
+        <div class="list-row"><div><p class="row-title">对话上下文</p><p class="row-desc">仅在进行中的对话内保留必要上下文；临时聊天与归档对话不参与</p></div></div>
+        <div class="list-row"><div><p class="row-title">导出与恢复</p><p class="row-desc">笔记支持 JSON / Markdown 导出；导入只创建副本，不覆盖原件</p></div></div>
+      </section>
+
+      <!-- ACTIVITY -->
+      <section class="view page" data-view="activity">
+        <h1 class="page-title">操作记录</h1>
+        <p class="page-sub">谁在什么时候调用了什么工具、改了什么，逐条可查。</p>
+        <div class="list-row"><div><p class="row-title">技能已导入</p><p class="row-desc">来源与版本已记录，可随时回退</p></div><span class="tag">2026/12/28 20:02:10</span></div>
+        <div class="list-row"><div><p class="row-title">天气查询失败（HTTP 429）</p><p class="row-desc">Open-Meteo 限流，未调用模型，未产生模型费用</p></div><span class="tag">2026/12/29 16:20</span></div>
+        <div class="list-row"><div><p class="row-title">笔记草稿已确认</p><p class="row-desc">记录 #N-261229-01 · 确认一次，仅写入一条</p></div><span class="tag">2026/12/29 16:33</span></div>
+      </section>
+
+      <!-- SETTINGS -->
+      <section class="view page" data-view="settings">
+        <h1 class="page-title">设置与指南</h1>
+        <p class="page-sub">预算、权限与智能入口总开关；使用指南随界面同步。</p>
+        <div class="list-row"><div><p class="row-title">预算上限与结算</p><p class="row-desc">日 / 月上限自设，到顶停止新付费调用；按供应商有效用量结算，不改历史账目</p></div><span class="tag">¥0.42 / ¥5</span></div>
+        <div class="list-row"><div><p class="row-title">权限分层</p><p class="row-desc">读、写、开发权限分开；付费调用、生产迁移与发布逐次单独确认</p></div></div>
+        <div class="list-row"><div><p class="row-title">智能入口总开关</p><p class="row-desc">停用后对话入口关闭，笔记、旅行、食材厨房的手动路径仍完整可用</p></div><span class="tag on">开启中</span></div>
+        <div class="list-row"><div><p class="row-title">使用指南</p><p class="row-desc">一句话操作、@ 选应用、/ 选技能、草稿确认与常见失败处理</p></div><button class="row-side" data-view="new" type="button">回到新建对话<span class="arrow">›</span></button></div>
+      </section>
+    </div>
+
+    <!-- ONE persistent input for all in-progress conversations -->
+    <div class="dock" id="dock">
+      <div class="dock-in">
+        <input class="thread-input" id="dockInput" type="text" placeholder="接着说，/ 选技能，@ 选助手" autocomplete="off">
+        <div class="dock-bar">
+          <div class="tool-row">
+            <button class="tool-toggle on" data-tool="search" type="button">智能搜索 · 已开启</button>
+            <button class="tool-toggle" data-tool="model" type="button">DeepSeek · deepseek-flash</button>
+            <button class="tool-toggle" data-view="skills" type="button">技能</button>
+            <button class="tool-toggle" data-view="connectors" type="button">MCP</button>
+          </div>
+          <button class="send-btn" id="dockSend" type="button" aria-label="发送">↑</button>
+        </div>
+      </div>
+      <p class="fee-note">只读查询直接回答 · 写入先给草稿 · 发送前确认搜索词与模型费用</p>
+    </div>
+  </div>
+</div>
+<div class="scrim" id="scrim"></div>
+
+<script>
+(function(){
+  var titles={new:'新建对话',history:'历史与归档',temp:'临时聊天',chat:'进行中的对话',tools:'进行中的对话',draft:'草稿预览',saved:'已保存',cancelled:'已取消',error:'异常提示',apps:'应用',agents:'智能体',skills:'技能',connectors:'MCP 连接',models:'模型管理',memory:'记忆与同步',activity:'操作记录',settings:'设置与指南'};
+  var threadViews=['chat','tools','draft','saved','cancelled','error'];
+  var sidebar=document.getElementById('sidebar'),scrim=document.getElementById('scrim'),dock=document.getElementById('dock'),scroller=document.getElementById('scroll');
+  function closeDrawer(){sidebar.classList.remove('open');scrim.classList.remove('show')}
+  document.getElementById('menuBtn').addEventListener('click',function(){sidebar.classList.toggle('open');scrim.classList.toggle('show')});
+  scrim.addEventListener('click',closeDrawer);
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeDrawer()});
+
+  var draftOriginal='',editing=false;
+  function resetDraft(){
+    document.getElementById('draftContent').innerText='12 月 29 日项目更新\n交接文档更新、笔记回收站修复、城市消歧三项，附 GitHub 提交时间与链接。';
+    document.getElementById('draftStatus').textContent='待你确认 · 尚未写入';
+    document.getElementById('draftStatus').className='draft-status';
+    document.getElementById('draftActions').style.display='flex';
+    document.getElementById('editDraft').textContent='改一下';
+    editing=false;
+  }
+  function show(v){
+    document.querySelectorAll('.view').forEach(function(el){el.classList.toggle('active',el.getAttribute('data-view')===v)});
+    document.querySelectorAll('.nav-item').forEach(function(el){
+      el.classList.toggle('active',v!=='apps'&&el.getAttribute('data-view')===v);
+    });
+    document.getElementById('crumbCurrent').textContent=titles[v]||'新建对话';
+    dock.classList.toggle('show',threadViews.indexOf(v)>-1);
+    closeDrawer();
+    scroller.scrollTop=0;
+  }
+  var panelTitles={notes:'个人笔记',travel:'旅行',house:'房产'};
+  function setPanel(p){
+    show('apps');
+    document.querySelectorAll('.app-panel').forEach(function(el){el.classList.toggle('active',el.getAttribute('data-panel')===p)});
+    document.querySelectorAll('.nav-item').forEach(function(el){el.classList.toggle('active',el.getAttribute('data-panel')===p)});
+    document.getElementById('crumbCurrent').textContent=panelTitles[p]||'应用';
+  }
+  function setAgent(name){document.getElementById('topAgent').textContent=name}
+  function setThreadTitle(q){
+    document.querySelectorAll('.thread-title-js').forEach(function(el){el.textContent=q});
+    document.getElementById('activeTitleInHistory').textContent=q;
+  }
+  function run(v){if(v==='draft')resetDraft();show(v)}
+
+  document.querySelectorAll('[data-view]:not(.view)').forEach(function(b){b.addEventListener('click',function(){show(b.getAttribute('data-view'))})});
+  document.querySelectorAll('[data-panel]:not(.app-panel)').forEach(function(b){b.addEventListener('click',function(){setPanel(b.getAttribute('data-panel'))})});
+  document.querySelectorAll('[data-run]').forEach(function(b){b.addEventListener('click',function(){if(b.hasAttribute('data-agent'))setAgent(b.getAttribute('data-agent'));run(b.getAttribute('data-run'))})});
+
+  document.querySelectorAll('[data-tool]').forEach(function(b){
+    b.addEventListener('click',function(){
+      var t=b.getAttribute('data-tool');
+      if(t==='search'){
+        var on=b.textContent.indexOf('已开启')>-1;
+        b.textContent=on?'智能搜索 · 已关闭':'智能搜索 · 已开启';
+        b.classList.toggle('on',!on);
+      }else if(t==='model'){
+        b.textContent=b.textContent.indexOf('deepseek-flash')>-1?'自动选择':'DeepSeek · deepseek-flash';
+      }
+    });
+  });
+
+  var editBtn=document.getElementById('editDraft');
+  editBtn.addEventListener('click',function(){
+    var el=document.getElementById('draftContent'),status=document.getElementById('draftStatus');
+    if(!editing){
+      draftOriginal=el.innerText;
+      el.innerHTML='<textarea id="draftEditor"></textarea>';
+      document.getElementById('draftEditor').value=draftOriginal;
+      status.textContent='编辑中 · 改完再看一遍';
+      editBtn.textContent='改好了，返回预览';
+      editing=true;
+    }else{
+      var val=(document.getElementById('draftEditor').value||'').trim()||draftOriginal;
+      el.textContent=val;
+      status.textContent='待你确认 · 尚未写入';
+      editBtn.textContent='改一下';
+      editing=false;
+    }
+  });
+
+  var composing=false;
+  function route(q){
+    if(/429|限流|失败|中断|报错/.test(q))return 'error';
+    if(/github|提交|仓库/.test(q))return 'tools';
+    if(/存|写入|笔记|草稿|菜单|鸡蛋|攻略|整理/.test(q))return 'draft';
+    return 'chat';
+  }
+  function wireInput(input,btn,useTitle){
+    if(!input||!btn)return;
+    input.addEventListener('compositionstart',function(){composing=true});
+    input.addEventListener('compositionend',function(){composing=false});
+    function submit(){
+      if(composing)return;
+      var q=input.value.trim();
+      if(!q)return;
+      var target=route(q);
+      if(useTitle){
+        setThreadTitle(q);
+        if(target==='chat'){
+          document.getElementById('chatQ1').textContent=q;
+          document.getElementById('chatMeta1').textContent=document.getElementById('topAgent').textContent+' · 已查真实资料 · 刚刚';
+          document.getElementById('chatA1').textContent='收到。我先按你的话查真实资料和已有记录，再结合上下文回答；涉及改动时会先列草稿让你确认。';
+          document.getElementById('chatSrc1').innerHTML='<b>来源</b>将随实际调用的工具附上来源与查询时间';
+        }
+      }
+      input.value='';
+      run(target);
+    }
+    btn.addEventListener('click',submit);
+    input.addEventListener('keydown',function(e){if(e.key==='Enter'&&!composing){e.preventDefault();submit()}});
+  }
+  wireInput(document.getElementById('mainInput'),document.getElementById('sendBtn'),true);
+  wireInput(document.getElementById('dockInput'),document.getElementById('dockSend'),true);
+  wireInput(document.getElementById('tempInput'),document.getElementById('tempSend'),false);
+  show('new');
+})();
+</script>
+</body>
+</html>
